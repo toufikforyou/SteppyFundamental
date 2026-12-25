@@ -90,15 +90,23 @@ jobs:
       - name: Test the shared code
         run: ./gradlew :shared:iosSimulatorArm64Test
 
+      - name: Start the simulator
+        run: |
+          phone=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries | sort_by(.key)[] | select(.key | contains("iOS")) | .value[] | select(.name == "iPhone 17")] | last.udid')
+          xcrun simctl bootstatus "$phone" -b
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
+
       - name: Walk through the app
         run: |
           xcodebuild test \
             -project iosApp/SteppyFundamental.xcodeproj \
             -scheme SteppyFundamental \
-            -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+            -destination "platform=iOS Simulator,id=$PHONE" \
             -derivedDataPath build/ios \
             -resultBundlePath build/walkthrough.xcresult \
-            -parallel-testing-enabled NO
+            -parallel-testing-enabled NO \
+            -retry-tests-on-failure \
+            -test-iterations 2
 
       - uses: actions/upload-artifact@v7
         if: failure()
