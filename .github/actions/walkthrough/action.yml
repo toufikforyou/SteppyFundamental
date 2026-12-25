@@ -3,7 +3,10 @@ description: Starts an iPhone simulator and walks through the iOS app
 
 inputs:
   phone:
-    description: Simulator to use, on the newest iOS that has it
+    description: Simulator to use
+    required: true
+  ios:
+    description: Major iOS version the simulator must run
     required: true
   results:
     description: Name for the uploaded test results
@@ -16,8 +19,9 @@ runs:
       shell: bash
       env:
         NAME: ${{ inputs.phone }}
+        SYSTEM: ${{ inputs.ios }}
       run: |
-        phone=$(xcrun simctl list devices available --json | jq -r --arg name "$NAME" '[.devices | to_entries | sort_by(.key)[] | select(.key | contains("iOS")) | .value[] | select(.name == $name)] | last.udid')
+        phone=$(xcrun simctl list devices available --json | jq -er --arg name "$NAME" --arg system "iOS-$SYSTEM-" '[.devices | to_entries | sort_by(.key)[] | select(.key | contains($system)) | .value[] | select(.name == $name)] | last.udid')
         xcrun simctl bootstatus "$phone" -b
         xcrun simctl list devices booted
         echo "PHONE=$phone" >> "$GITHUB_ENV"
