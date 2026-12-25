@@ -40,6 +40,7 @@ import dev.toufikforyou.steppyfundamental.ui.theme.say
 private enum class Tab(val label: Txt, val icon: Icon) {
     PATH(Words.path, Icon.PATH),
     ALGORITHMS(Words.algorithms, Icon.ALGORITHMS),
+    SOLVE(Words.solve, Icon.SOLVE),
 }
 
 @Composable
@@ -53,6 +54,7 @@ fun HomeScreen(app: AppStore, state: AppState, open: (Any) -> Unit) {
                 when (tab) {
                     Tab.PATH -> PathTab(app, state, open)
                     Tab.ALGORITHMS -> AlgorithmsTab(app, open)
+                    Tab.SOLVE -> SolveTab(app, state, open)
                 }
             }
         }
