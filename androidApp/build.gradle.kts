@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+val keyFile = providers.environmentVariable("STEPPY_KEYSTORE_FILE").orNull
+
 android {
     namespace = "dev.toufikforyou.steppyfundamental"
     compileSdk = libs.versions.compile.sdk.get().toInt()
@@ -12,16 +14,28 @@ android {
         applicationId = "dev.toufikforyou.steppyfundamental"
         minSdk = libs.versions.min.sdk.get().toInt()
         targetSdk = libs.versions.target.sdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = providers.gradleProperty("steppy.build").get().toInt()
+        versionName = providers.gradleProperty("steppy.version").get()
     }
 
     buildFeatures {
         compose = true
     }
 
+    signingConfigs {
+        if (keyFile != null) {
+            create("steppy") {
+                storeFile = file(keyFile)
+                storePassword = providers.environmentVariable("STEPPY_KEYSTORE_PASSWORD").get()
+                keyAlias = "steppy"
+                keyPassword = storePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName(if (keyFile != null) "steppy" else "debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

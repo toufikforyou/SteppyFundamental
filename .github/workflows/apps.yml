@@ -1,0 +1,139 @@
+name: Apps
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        default: "0.1.0"
+      build:
+        type: string
+        default: "1"
+    secrets:
+      STEPPY_KEYSTORE:
+        required: false
+      STEPPY_KEYSTORE_PASSWORD:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+
+      - name: Test and lint
+        run: ./gradlew :shared:testAndroidHostTest :androidApp:lintDebug
+
+      - name: Prepare the signing key
+        env:
+          KEYSTORE: ${{ secrets.STEPPY_KEYSTORE }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            printf '%s' "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/steppy.jks"
+            echo "STEPPY_KEYSTORE_FILE=$RUNNER_TEMP/steppy.jks" >> "$GITHUB_ENV"
+          else
+            echo "::notice::No Steppy key found, so this build uses the Android debug key."
+          fi
+
+      - name: Build the signed app
+        env:
+          STEPPY_KEYSTORE_PASSWORD: ${{ secrets.STEPPY_KEYSTORE_PASSWORD }}
+          VERSION: ${{ inputs.version }}
+          BUILD: ${{ inputs.build }}
+        run: ./gradlew :androidApp:assembleRelease "-Psteppy.version=$VERSION" "-Psteppy.build=$BUILD"
+
+      - name: Check the signature
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs androidApp/build/outputs/apk/release/androidApp-release.apk
+          mkdir -p out
+          cp androidApp/build/outputs/apk/release/androidApp-release.apk out/SteppyFundamental-android.apk
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: out
+          if-no-files-found: error
+
+  ios:
+    name: iOS
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ inputs.version }}
+      BUILD: ${{ inputs.build }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+
+      - name: Test the shared code
+        run: ./gradlew :shared:iosSimulatorArm64Test
+
+      - name: Walk through the app
+        run: |
+          xcodebuild test \
+            -project iosApp/SteppyFundamental.xcodeproj \
+            -scheme SteppyFundamental \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+            -derivedDataPath build/ios \
+            -resultBundlePath build/walkthrough.xcresult \
+            -parallel-testing-enabled NO
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: ios-walkthrough
+          path: build/walkthrough.xcresult
+
+      - name: Build for the simulator and for iPhone
+        run: |
+          for sdk in iphonesimulator iphoneos; do
+            [ "$sdk" = iphoneos ] && platform='iOS' || platform='iOS Simulator'
+            xcodebuild build \
+              -project iosApp/SteppyFundamental.xcodeproj \
+              -scheme SteppyFundamental \
+              -configuration Release \
+              -destination "generic/platform=$platform" \
+              -derivedDataPath build/ios \
+              MARKETING_VERSION="$VERSION" \
+              CURRENT_PROJECT_VERSION="$BUILD" \
+              CODE_SIGNING_ALLOWED=NO
+          done
+
+      - name: Test-sign and pack
+        run: |
+          products=build/ios/Build/Products
+          mkdir -p out build/ipa/Payload
+          cp -R "$products/Release-iphoneos/SteppyFundamental.app" build/ipa/Payload/
+          codesign --force --sign - build/ipa/Payload/SteppyFundamental.app
+          codesign --force --sign - "$products/Release-iphonesimulator/SteppyFundamental.app"
+          codesign --verify --strict --verbose=2 build/ipa/Payload/SteppyFundamental.app
+          (cd build/ipa && zip -qry "$GITHUB_WORKSPACE/out/SteppyFundamental-iphone.ipa" Payload)
+          ditto -c -k --keepParent "$products/Release-iphonesimulator/SteppyFundamental.app" out/SteppyFundamental-ios-simulator.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios
+          path: out
+          if-no-files-found: error

@@ -57,6 +57,24 @@ These check that every lesson can be finished, every answer matches what the cod
 
 In Xcode, press Cmd + U to walk through the app and keep a screenshot of each screen.
 
+## Release it
+
+1. Open a pull request into `main`. GitHub tests, lints and builds both apps.
+2. When every check is green, squash and merge it.
+3. GitHub checks everything again, then publishes both apps under [Releases](https://github.com/toufikforyou/SteppyFundamental/releases).
+
+Versions look like `26.12.1.5`: year, month, release number in that month, build number.
+
+To sign every Android release with the same test key, run this once:
+
+```
+scripts/test-signing.sh
+```
+
+It creates the key outside the project, saves its password in your Mac's Keychain and stores both as GitHub secrets. Without it, releases use the Android debug key, and a new version will not install over the old one.
+
+Apple has no test key for real iPhones. The `.ipa` must be signed with your own Apple ID before you install it.
+
 ## Add content
 
 All content lives in `shared/src/commonMain/kotlin/dev/toufikforyou/steppyfundamental/content`.
