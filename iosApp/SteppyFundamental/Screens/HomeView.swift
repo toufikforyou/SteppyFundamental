@@ -2,16 +2,18 @@ import Shared
 import SwiftUI
 
 private enum Tab: CaseIterable {
-    case algorithms
+    case path, algorithms
 
     var label: Txt {
         switch self {
+        case .path: words.path
         case .algorithms: words.algorithms
         }
     }
 
     var icon: Icon {
         switch self {
+        case .path: .path
         case .algorithms: .algorithms
         }
     }
@@ -19,12 +21,14 @@ private enum Tab: CaseIterable {
 
 struct HomeView: View {
     let open: (Route) -> Void
-    @State private var tab = Tab.algorithms
+    let start: (LessonEntry) -> Void
+    @State private var tab = Tab.path
     @Environment(\.speech) private var speech
 
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
+                page(.path) { PathTab(start: start) }
                 page(.algorithms) { AlgorithmsTab(open: open) }
             }
             bar
