@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<key>UIAppFonts</key>
+	<array>
+		<string>SteppyAnek-Bold.ttf</string>
+		<string>SteppyAnek-Medium.ttf</string>
+		<string>SteppyAnek-Regular.ttf</string>
+		<string>SteppyAnek-SemiBold.ttf</string>
+		<string>SteppyAnekDisplay-ExtraBold.ttf</string>
+		<string>SteppyMono-Bold.ttf</string>
+		<string>SteppyMono-Regular.ttf</string>
+		<string>SteppyMono-SemiBold.ttf</string>
+	</array>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
+</dict>
+</plist>

@@ -1,0 +1,71 @@
+import Shared
+import SwiftUI
+
+private enum Tab: CaseIterable {
+    case algorithms
+
+    var label: Txt {
+        switch self {
+        case .algorithms: words.algorithms
+        }
+    }
+
+    var icon: Icon {
+        switch self {
+        case .algorithms: .algorithms
+        }
+    }
+}
+
+struct HomeView: View {
+    let open: (Route) -> Void
+    @State private var tab = Tab.algorithms
+    @Environment(\.speech) private var speech
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                page(.algorithms) { AlgorithmsTab(open: open) }
+            }
+            bar
+        }
+        .background(Tint.background.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private func page<Content: View>(_ item: Tab, @ViewBuilder content: () -> Content) -> some View {
+        content()
+            .opacity(tab == item ? 1 : 0)
+            .allowsHitTesting(tab == item)
+            .accessibilityHidden(tab != item)
+    }
+
+    private var bar: some View {
+        VStack(spacing: 0) {
+            Rule()
+            HStack(spacing: 0) {
+                ForEach(Tab.allCases, id: \.self) { item in
+                    let on = item == tab
+                    Button { tab = item } label: {
+                        VStack(spacing: 3) {
+                            Glyph(icon: item.icon, tint: on ? Tint.text : Tint.quiet, size: 25, fill: on ? Ink.action : nil, weight: 2)
+                            SwiftUI.Text(item.label[speech])
+                                .font(.anek(12, on ? .bold : .semibold))
+                                .foregroundStyle(on ? Tint.text : Tint.quiet)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 9)
+                        .padding(.bottom, 4)
+                    }
+                    .buttonStyle(PressStyle())
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .frame(maxWidth: Space.reading)
+            .padding(.horizontal, 4)
+        }
+        .background(Tint.surface.ignoresSafeArea())
+    }
+}
