@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.next.outputs.name }}
+      short: ${{ steps.next.outputs.short }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: next
+        env:
+          TZ: Asia/Dhaka
+        run: |
+          month=$(date +%y.%m)
+          count=$(git ls-remote --tags --refs origin "v$month.*" | wc -l)
+          short="$month.$((count + 1))"
+          echo "short=$short" >> "$GITHUB_OUTPUT"
+          echo "name=$short.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+
+  apps:
+    name: Apps
+    needs: version
+    uses: ./.github/workflows/apps.yml
+    with:
+      version: ${{ needs.version.outputs.short }}
+      build: ${{ github.run_number }}
+    secrets:
+      STEPPY_KEYSTORE: ${{ secrets.STEPPY_KEYSTORE }}
+      STEPPY_KEYSTORE_PASSWORD: ${{ secrets.STEPPY_KEYSTORE_PASSWORD }}
+
+  publish:
+    name: Publish
+    needs: [version, apps]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          pattern: "{android,ios}"
+          merge-multiple: true
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ needs.version.outputs.name }}
+        run: |
+          {
+            echo "| File | How to use it |"
+            echo "| --- | --- |"
+            echo "| \`SteppyFundamental-android.apk\` | Open it on an Android 8.0 or newer phone |"
+            echo "| \`SteppyFundamental-ios-simulator.zip\` | Unzip it and drag the app onto an iPhone simulator |"
+            echo "| \`SteppyFundamental-iphone.ipa\` | Test build. Sign it with your own Apple ID before installing it on an iPhone |"
+            echo
+          } > notes.md
+          gh release create "v$NAME" files/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Steppy Fundamental $NAME" \
+            --notes-file notes.md \
+            --generate-notes
