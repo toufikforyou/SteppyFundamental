@@ -16,6 +16,8 @@ struct ReviewTab: View {
                     Section { ForEach(ideas, id: \.lesson.id, content: row) } footer: { Text(words.reviewGaps[speech]) }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Tint.background)
             .overlay {
                 if ideas.isEmpty {
                     ContentUnavailableView {
