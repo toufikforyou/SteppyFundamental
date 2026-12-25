@@ -18,3 +18,4 @@ rootProject.name = "SteppyFundamental"
 
 include(":shared")
 
+include(":androidApp")
