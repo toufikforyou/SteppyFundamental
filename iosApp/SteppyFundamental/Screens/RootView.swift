@@ -5,6 +5,9 @@ enum Route: Hashable {
     case level
     case languages(stage: Int)
     case algorithm(String)
+    case problem(String)
+    case watch(String)
+    case code(String)
 }
 
 enum LessonEntry: Identifiable {
@@ -57,6 +60,17 @@ struct RootView: View {
             }
         case .algorithm(let id):
             AlgorithmView(app: app.store, id: id, onBack: leave)
+        case .problem(let id):
+            let problem = app.store.problem(id: id)
+            if problem.linked {
+                LinkedView(problem: problem, handle: app.state.handle, onBack: leave)
+            } else {
+                ProblemView(app: app.store, problem: problem, open: { path.append($0) }, onBack: leave)
+            }
+        case .watch(let id):
+            WatchView(app: app.store, id: id, onCode: { path.append(.code(id)) }, onBack: leave)
+        case .code(let id):
+            CodeView(app: app.store, id: id, onDone: { path = [] }, onBack: leave)
         }
     }
 

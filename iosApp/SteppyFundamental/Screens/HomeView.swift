@@ -2,12 +2,13 @@ import Shared
 import SwiftUI
 
 private enum Tab: CaseIterable {
-    case path, algorithms
+    case path, algorithms, solve
 
     var label: Txt {
         switch self {
         case .path: words.path
         case .algorithms: words.algorithms
+        case .solve: words.solve
         }
     }
 
@@ -15,6 +16,7 @@ private enum Tab: CaseIterable {
         switch self {
         case .path: .path
         case .algorithms: .algorithms
+        case .solve: .solve
         }
     }
 }
@@ -30,6 +32,7 @@ struct HomeView: View {
             ZStack {
                 page(.path) { PathTab(start: start) }
                 page(.algorithms) { AlgorithmsTab(open: open) }
+                page(.solve) { SolveTab(open: open) }
             }
             bar
         }
