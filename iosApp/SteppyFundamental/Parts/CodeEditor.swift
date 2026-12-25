@@ -4,31 +4,61 @@ import SwiftUI
 struct CodeEditor: View {
     let source: String
     let onEdit: (String) -> Void
-    @State private var pressed: KeyPress?
+    @Environment(\.speech) private var speech
 
     var body: some View {
-        VStack(spacing: 8) {
-            CodeField(source: source, onEdit: onEdit, pressed: $pressed)
-                .background(Tint.code)
-                .clipShape(SteppedShape())
-            HStack(spacing: 6) {
-                ForEach(Typing.shared.keys, id: \.self) { key in
-                    Button { pressed = KeyPress(key: key) } label: {
-                        Mono(key, size: 14)
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(Tint.surface)
-                    }
-                    .buttonStyle(PressStyle())
-                }
-            }
-        }
+        CodeField(source: source, hideLabel: words.hideKeys[speech], onEdit: onEdit)
+            .background(Tint.code)
+            .clipShape(.rect(cornerRadius: Space.corner))
     }
 }
 
-struct KeyPress: Equatable {
-    let id = UUID()
-    let key: String
+private final class KeyRow: UIInputView {
+    init(keys: [String], hideLabel: String, onKey: @escaping (String) -> Void, onHide: @escaping () -> Void) {
+        super.init(frame: CGRect(x: 0, y: 0, width: 0, height: 54), inputViewStyle: .keyboard)
+        allowsSelfSizing = true
+        let buttons = keys.map { key in
+            var look = UIButton.Configuration.gray()
+            look.attributedTitle = AttributedString(key, attributes: AttributeContainer([.font: UIFont.monospacedSystemFont(ofSize: 16, weight: .medium)]))
+            look.baseForegroundColor = .label
+            return button(look) { onKey(key) }
+        }
+        var look = UIButton.Configuration.plain()
+        look.image = UIImage(systemName: "keyboard.chevron.compact.down")
+        look.baseForegroundColor = .label
+        let hide = button(look, action: onHide)
+        hide.accessibilityLabel = hideLabel
+        let row = UIStackView(arrangedSubviews: buttons + [hide])
+        row.distribution = .fillEqually
+        row.spacing = 6
+        row.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(row)
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 8),
+            row.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -8),
+            row.topAnchor.constraint(equalTo: topAnchor, constant: 5),
+            row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -5),
+            row.heightAnchor.constraint(equalToConstant: 44),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError()
+    }
+
+    private func button(_ look: UIButton.Configuration, action: @escaping () -> Void) -> UIButton {
+        var look = look
+        look.contentInsets = .zero
+        return UIButton(configuration: look, primaryAction: UIAction { _ in
+            UIDevice.current.playInputClick()
+            action()
+        })
+    }
+}
+
+extension KeyRow: UIInputViewAudioFeedback {
+    var enableInputClicksWhenVisible: Bool { true }
 }
 
 private final class CodeTextView: UITextView {
@@ -39,8 +69,8 @@ private final class CodeTextView: UITextView {
 
 private struct CodeField: UIViewRepresentable {
     let source: String
+    let hideLabel: String
     let onEdit: (String) -> Void
-    @Binding var pressed: KeyPress?
 
     func makeCoordinator() -> Coordinator { Coordinator(onEdit) }
 
@@ -49,7 +79,7 @@ private struct CodeField: UIViewRepresentable {
         view.delegate = context.coordinator
         view.backgroundColor = .clear
         view.tintColor = UIColor(Ink.action)
-        view.textContainerInset = UIEdgeInsets(top: 14, left: 10, bottom: 14, right: 10)
+        view.textContainerInset = UIEdgeInsets(top: 16, left: 12, bottom: 16, right: 12)
         view.autocapitalizationType = .none
         view.autocorrectionType = .no
         view.spellCheckingType = .no
@@ -60,7 +90,14 @@ private struct CodeField: UIViewRepresentable {
         view.isScrollEnabled = false
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         view.accessibilityLabel = "Code"
-        context.coordinator.show(source, cursor: (source as NSString).length, in: view)
+        let coordinator = context.coordinator
+        view.inputAccessoryView = KeyRow(
+            keys: Typing.shared.keys,
+            hideLabel: hideLabel,
+            onKey: { [weak view] in if let view { coordinator.press($0, in: view) } },
+            onHide: { [weak view] in view?.resignFirstResponder() }
+        )
+        coordinator.show(source, cursor: (source as NSString).length, in: view)
         return view
     }
 
@@ -68,12 +105,6 @@ private struct CodeField: UIViewRepresentable {
         let coordinator = context.coordinator
         coordinator.onEdit = onEdit
         if view.text != source { coordinator.show(source, cursor: (source as NSString).length, in: view) }
-        if let press = pressed, press != coordinator.handled {
-            coordinator.handled = press
-            let range = view.selectedRange
-            let typed = Typing.shared.press(key: press.key, text: view.text, start: Int32(range.location), end: Int32(range.location + range.length))
-            DispatchQueue.main.async { coordinator.apply(typed, in: view) }
-        }
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
@@ -83,7 +114,6 @@ private struct CodeField: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate {
         var onEdit: (String) -> Void
-        var handled: KeyPress?
 
         init(_ onEdit: @escaping (String) -> Void) {
             self.onEdit = onEdit
@@ -93,6 +123,11 @@ private struct CodeField: UIViewRepresentable {
             view.attributedText = NSAttributedString(string: code)
             paint(view)
             view.selectedRange = NSRange(location: cursor, length: 0)
+        }
+
+        func press(_ key: String, in view: UITextView) {
+            let range = view.selectedRange
+            apply(Typing.shared.press(key: key, text: view.text, start: Int32(range.location), end: Int32(range.location + range.length)), in: view)
         }
 
         func apply(_ typed: Typed, in view: UITextView) {
@@ -128,7 +163,7 @@ private struct CodeField: UIViewRepresentable {
         }
 
         private func paint(_ view: UITextView) {
-            let base = UIFont(name: "SteppyMono-Regular", size: 14) ?? .monospacedSystemFont(ofSize: 14, weight: .regular)
+            let base = UIFont.monospacedSystemFont(ofSize: 15, weight: .regular)
             let spacing = NSMutableParagraphStyle()
             spacing.lineSpacing = 4
             let plain: [NSAttributedString.Key: Any] = [.font: UIFontMetrics.default.scaledFont(for: base), .foregroundColor: UIColor(Ink.code), .paragraphStyle: spacing]

@@ -20,14 +20,31 @@ struct LessonView: View {
         if state.finished {
             LessonOver(state: state) { dismiss() }
         } else {
-            Screen {
-                PartsBar(part: Int(state.part), parts: Int(state.parts)) { dismiss() }
-            } content: {
-                Title(state.prompt).padding(.top, 12)
-                if state.part == 0, !state.review { Copy(state.idea, color: Tint.quiet) }
-                exercise(state)
-            } footer: {
-                footer(state)
+            NavigationStack {
+                Page {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(state.prompt).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                        if state.part == 0, !state.review { Text(state.idea).foregroundStyle(.secondary) }
+                    }
+                    .padding(.horizontal, 4)
+                    exercise(state)
+                }
+                .id(state.part)
+                .bottomBar { footer(state) }
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(words.leave[speech], systemImage: "xmark") { dismiss() }.tint(.primary)
+                    }
+                    ToolbarItem(placement: .principal) {
+                        ProgressView(value: Double(state.part + 1), total: Double(state.parts))
+                            .frame(width: 200)
+                            .accessibilityLabel(words.part(count: state.part + 1, total: state.parts, speech: speech))
+                    }
+                }
+            }
+            .sensoryFeedback(trigger: state.verdict) { _, now in
+                now == .right ? .success : now == .wrong ? .error : nil
             }
         }
     }
@@ -50,26 +67,24 @@ struct LessonView: View {
     private func footer(_ state: LessonState) -> some View {
         if state.verdict == .right {
             Outcome(right: true, title: words.right[speech], why: state.why.isEmpty ? state.hand?.frame.note ?? "" : state.why) {
-                BigButton(words.goOn[speech]) { lesson.store.next() }
+                MainButton(words.goOn[speech]) { lesson.store.next() }
             }
         } else if state.verdict == .wrong {
             Outcome(right: false, title: words.notYet[speech], why: state.why) {
                 if state.review {
-                    BigButton(words.goOn[speech], look: .strong) { lesson.store.next() }
+                    MainButton(words.goOn[speech]) { lesson.store.next() }
                 } else {
-                    BigButton(words.tryAgain[speech], look: .strong) { lesson.store.retry() }
+                    MainButton(words.tryAgain[speech]) { lesson.store.retry() }
                 }
             }
         } else if state.kind == .hand {
             if let hand = state.hand { HandButtons(turn: hand) { lesson.store.answerByHand(yes: $0) } }
         } else {
-            Foot {
-                BigButton(checkLabel(state)) {
-                    hideKeyboard()
-                    lesson.store.check()
-                }
-                .disabled(!state.canCheck)
+            MainButton(checkLabel(state), symbol: state.kind == .write ? "play.fill" : nil, floating: true) {
+                hideKeyboard()
+                lesson.store.check()
             }
+            .disabled(!state.canCheck)
         }
     }
 
@@ -91,27 +106,35 @@ private struct Questions: View {
 
     var body: some View {
         CodePanel(lines: state.code, marked: { $0 + 1 == Int(state.line) })
-        if !state.question.isEmpty { Copy(state.question, size: 19, weight: .bold) }
-        VStack(spacing: 10) {
-            ForEach(Array(state.choices.enumerated()), id: \.offset) { index, choice in
-                Button { onChoose(index) } label: {
-                    Mono(choice.text, size: 17, color: choice.chosen ? Tint.onSelected : Tint.text)
-                        .multilineTextAlignment(.leading)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 14)
-                        .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
+        if !state.question.isEmpty { Text(state.question).font(.headline).padding(.horizontal, 4) }
+        Rows(items: state.choices) { index, choice in
+            Button { onChoose(index) } label: {
+                HStack(spacing: 12) {
+                    Text(choice.text).font(.code()).multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Image(systemName: symbol(choice)).font(.title2).foregroundStyle(color(choice)).accessibilityHidden(true)
                 }
-                .buttonStyle(SteppedStyle(color: back(choice)))
-                .allowsHitTesting(state.verdict == .none)
-                .accessibilityAddTraits(choice.chosen ? .isSelected : [])
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .frame(minHeight: 56)
+                .background(choice.chosen ? color(choice).opacity(0.12) : .clear)
             }
+            .buttonStyle(RowStyle())
+            .allowsHitTesting(state.verdict == .none)
+            .accessibilityAddTraits(choice.chosen ? .isSelected : [])
         }
+        .sensoryFeedback(.selection, trigger: state.choices.firstIndex(where: \.chosen))
     }
 
-    private func back(_ choice: Choice) -> Color {
-        if !choice.chosen { return Tint.surface }
+    private func symbol(_ choice: Choice) -> String {
+        if !choice.chosen { return "circle" }
+        return state.verdict == .wrong ? "xmark.circle.fill" : "checkmark.circle.fill"
+    }
+
+    private func color(_ choice: Choice) -> Color {
+        if !choice.chosen { return Color(.systemGray3) }
         if state.verdict == .right { return Tint.right }
-        return state.verdict == .wrong ? Tint.notYet : Tint.selected
+        return state.verdict == .wrong ? Tint.notYet : Tint.accent
     }
 }
 
@@ -121,40 +144,42 @@ private struct Arranging: View {
     @Environment(\.speech) private var speech
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 6) {
             ForEach(0..<Int(state.slots), id: \.self) { slot in
                 let line = slot < state.placed.count ? state.placed[slot] : nil
                 Button {
-                    if let line { store.takeBack(id: line.id) }
+                    if let line { withAnimation(.snappy) { store.takeBack(id: line.id) } }
                 } label: {
-                    SwiftUI.Text(colored(line?.text ?? " "))
-                        .font(.mono(14, .regular))
+                    Text(colored(line?.text ?? " "))
+                        .font(.code(.subheadline))
                         .multilineTextAlignment(.leading)
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
-                        .background(Ink.codeSlot.opacity(slot <= state.placed.count ? 1 : 0.4))
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .background(Ink.codeSlot.opacity(slot <= state.placed.count ? 1 : 0.4), in: .rect(cornerRadius: 12))
                 }
-                .buttonStyle(PressStyle())
+                .buttonStyle(.plain)
                 .disabled(line == nil)
             }
         }
         .padding(12)
-        .background(Tint.code)
-        .clipShape(SteppedShape())
-        Copy(words.tapLines[speech], color: Tint.quiet)
+        .background(Tint.code, in: .rect(cornerRadius: Space.corner))
+        Text(words.tapLines[speech]).foregroundStyle(.secondary).padding(.horizontal, 4)
         VStack(alignment: .leading, spacing: 10) {
             ForEach(state.bank, id: \.id) { line in
-                Button { store.place(id: line.id) } label: {
-                    Mono(line.text.trimmingCharacters(in: .whitespaces), size: 15)
+                Button { withAnimation(.snappy) { store.place(id: line.id) } } label: {
+                    Text(line.text.trimmingCharacters(in: .whitespaces))
+                        .font(.code(.callout))
+                        .foregroundStyle(Color.primary)
                         .multilineTextAlignment(.leading)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                        .frame(minHeight: 50)
+                        .padding(.vertical, 4)
                 }
-                .buttonStyle(SteppedStyle(color: Tint.surface))
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.roundedRectangle(radius: 12))
+                .controlSize(.large)
             }
         }
+        .sensoryFeedback(.impact(weight: .light), trigger: state.placed.count)
     }
 }
 
@@ -164,27 +189,27 @@ private struct LessonOver: View {
     @Environment(\.speech) private var speech
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(spacing: 28) {
             StageBars(low: 0.16, rise: 0.13, colors: [Ink.stages[2]], tik: .happy, on: 4)
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(spacing: 12) {
                 if state.review {
-                    Title(words.reviewOver[speech], size: 38, color: Ink.paper)
-                    Copy(words.outOf(count: state.rightCount, total: state.parts, speech: speech), size: 20, weight: .bold, color: Ink.paper)
-                    Copy(words.reviewGaps[speech], size: 18, color: Ink.bannerQuiet)
+                    Text(words.reviewOver[speech]).font(.largeTitle.bold())
+                    Text(words.outOf(count: state.rightCount, total: state.parts, speech: speech)).font(.title3.weight(.semibold))
+                    Text(words.reviewGaps[speech]).foregroundStyle(.secondary)
                 } else {
-                    Title(words.lessonOver(title: state.title, speech: speech), size: 38, color: Ink.paper)
-                    Copy(state.idea, size: 18, color: Ink.bannerQuiet)
-                    Copy(words.earned(count: Progress.companion.LESSON_STEPS, speech: speech) + " " + words.comesBack[speech], size: 18, weight: .bold, color: Ink.paper)
+                    Text(words.lessonOver(title: state.title, speech: speech)).font(.largeTitle.bold())
+                    Text(state.idea).font(.title3)
+                    Text(words.earned(count: Progress.companion.LESSON_STEPS, speech: speech) + " " + words.comesBack[speech]).foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, Space.edge)
-            .padding(.vertical, 28)
-            BigButton(words.backToPath[speech], action: onLeave)
-                .padding(.horizontal, Space.edge)
-                .padding(.bottom, 16)
+            .multilineTextAlignment(.center)
         }
-        .background(Ink.dark.ignoresSafeArea())
-        .environment(\.colorScheme, .dark)
-        .statusBarHidden()
+        .frame(maxWidth: Space.reading)
+        .padding(.horizontal, 28)
+        .padding(.vertical, 20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Tint.background)
+        .bottomBar { MainButton(words.backToPath[speech], floating: true, action: onLeave) }
+        .sensoryFeedback(.success, trigger: state.finished, condition: { _, _ in true })
     }
 }

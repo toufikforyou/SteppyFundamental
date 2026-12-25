@@ -21,6 +21,10 @@ object Words {
     val languageLater = Txt("Opens later, with the online runner", "অনলাইন রানার এলে খুলবে")
     val pythonFirst = Txt("You write in Python for now. Algorithm pages show your language too.", "আপাতত লিখবে পাইথনে। অ্যালগরিদমের পাতায় তোমার ভাষাও দেখাবে।")
     val noLanguage = Txt("Not here yet.", "এখনো নেই।")
+    val stage = Txt("Stage", "পর্যায়")
+    val done = Txt("Done", "শেষ")
+    val filter = Txt("Filter", "ছাঁকো")
+    val hideKeys = Txt("Hide the keyboard", "কীবোর্ড লুকাও")
     val later = Txt("Later", "পরে")
 
     val path = Txt("Path", "পথ")

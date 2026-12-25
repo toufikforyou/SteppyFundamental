@@ -1,146 +1,102 @@
-import Shared
 import SwiftUI
 
-struct PressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .overlay(Ink.dark.opacity(configuration.isPressed ? 0.16 : 0).allowsHitTesting(false))
-            .contentShape(Rectangle())
-    }
-}
-
-struct SteppedStyle: ButtonStyle {
-    let color: Color
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(color)
-            .overlay(Ink.dark.opacity(configuration.isPressed ? 0.16 : 0).allowsHitTesting(false))
-            .clipShape(SteppedShape())
-            .contentShape(Rectangle())
-    }
-}
-
-enum ButtonLook {
-    case action, strong, paper, soft, ink
-
-    var back: Color {
-        switch self {
-        case .action: Ink.action
-        case .strong: Tint.text
-        case .paper: Ink.paper
-        case .soft: Tint.raised
-        case .ink: Ink.dark
-        }
-    }
-
-    var front: Color {
-        switch self {
-        case .action, .paper: Ink.dark
-        case .strong: Tint.background
-        case .soft: Tint.text
-        case .ink: Ink.paper
-        }
-    }
-}
-
-struct BigButton: View {
+struct MainButton: View {
     let label: String
-    var look = ButtonLook.action
-    var height = Space.button
+    var symbol: String?
+    var floating = false
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
 
-    init(_ label: String, look: ButtonLook = .action, height: CGFloat = Space.button, action: @escaping () -> Void) {
+    init(_ label: String, symbol: String? = nil, floating: Bool = false, action: @escaping () -> Void) {
         self.label = label
-        self.look = look
-        self.height = height
+        self.symbol = symbol
+        self.floating = floating
         self.action = action
     }
 
     var body: some View {
         Button(action: action) {
-            Copy(label, size: 18, weight: .bold, color: enabled ? look.front : Tint.aheadText)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .frame(maxWidth: .infinity, minHeight: height)
+            Wide(label: label, symbol: symbol).foregroundStyle(enabled ? AnyShapeStyle(Ink.dark) : AnyShapeStyle(.secondary))
         }
-        .buttonStyle(SteppedStyle(color: enabled ? look.back : Tint.raised))
+        .modifier(Main(floating: floating))
     }
 }
 
-struct IconButton: View {
-    let icon: Icon
+struct SideButton: View {
     let label: String
-    var tint = Tint.text
+    var floating = false
     let action: () -> Void
 
+    init(_ label: String, floating: Bool = false, action: @escaping () -> Void) {
+        self.label = label
+        self.floating = floating
+        self.action = action
+    }
+
     var body: some View {
-        Button(action: action) {
-            Glyph(icon: icon, tint: tint).frame(width: Space.touch, height: Space.touch)
-        }
-        .buttonStyle(PressStyle())
-        .accessibilityLabel(label)
+        Button(action: action) { Wide(label: label) }.modifier(Side(floating: floating, shape: .capsule))
     }
 }
 
 struct StepButton: View {
-    let icon: Icon
+    let symbol: String
     let label: String
     let action: () -> Void
-    @Environment(\.isEnabled) private var enabled
 
     var body: some View {
         Button(action: action) {
-            Glyph(icon: icon, tint: enabled ? Tint.text : Tint.quiet).frame(width: Space.button, height: Space.button)
+            Image(systemName: symbol).font(.title3).frame(width: 32, height: 28)
         }
-        .buttonStyle(SteppedStyle(color: Tint.raised))
+        .modifier(Side(floating: false, shape: .circle))
         .accessibilityLabel(label)
     }
 }
 
-struct LinkButton: View {
-    let label: String
-    let action: () -> Void
-
-    init(_ label: String, action: @escaping () -> Void) {
-        self.label = label
-        self.action = action
-    }
-
-    var body: some View {
-        Button(action: action) {
-            Copy(label, weight: .bold, color: Tint.selected).padding(.horizontal, 4).frame(minHeight: Space.touch)
-        }
-        .buttonStyle(PressStyle())
+struct RowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Rectangle())
+            .background(configuration.isPressed ? Tint.fill : .clear)
     }
 }
 
-struct Chips<Item: Hashable>: View {
-    let items: [Item]
-    let chosen: Item
-    var edge = Space.edge
-    let label: (Item) -> String
-    let onPick: (Item) -> Void
+private struct Wide: View {
+    let label: String
+    var symbol: String?
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(items, id: \.self) { item in
-                    let on = item == chosen
-                    Button { onPick(item) } label: {
-                        Copy(label(item), size: 16, weight: .bold, color: on ? Tint.onSelected : Tint.text)
-                            .fixedSize()
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 44)
-                            .background(on ? Tint.selected : Tint.surface)
-                    }
-                    .buttonStyle(PressStyle())
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                }
-            }
-            .padding(.horizontal, edge)
+        HStack(spacing: 8) {
+            if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
+            Text(label)
+        }
+        .fontWeight(.semibold)
+        .contentTransition(.identity)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity, minHeight: 28)
+    }
+}
+
+private struct Main: ViewModifier {
+    let floating: Bool
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *), floating {
+            content.buttonStyle(.glassProminent).buttonBorderShape(.capsule).controlSize(.large).tint(Ink.action)
+        } else {
+            content.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large).tint(Ink.action)
+        }
+    }
+}
+
+private struct Side: ViewModifier {
+    let floating: Bool
+    let shape: ButtonBorderShape
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *), floating {
+            content.buttonStyle(.glass).buttonBorderShape(shape).controlSize(.large)
+        } else {
+            content.buttonStyle(.bordered).buttonBorderShape(shape).controlSize(.large)
         }
     }
 }

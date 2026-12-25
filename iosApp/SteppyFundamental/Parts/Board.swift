@@ -26,33 +26,29 @@ struct Bars: View {
     var onPick: ((Int) -> Void)?
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .bottom, spacing: 6) {
-                ForEach(Array(cells.enumerated()), id: \.offset) { index, cell in
-                    if let onPick {
-                        Button { onPick(index) } label: { bar(cell) }.buttonStyle(PressStyle())
-                    } else {
-                        bar(cell)
-                    }
+        HStack(alignment: .bottom, spacing: 6) {
+            ForEach(Array(cells.enumerated()), id: \.offset) { index, cell in
+                if let onPick {
+                    Button { onPick(index) } label: { bar(cell) }.buttonStyle(.plain)
+                } else {
+                    bar(cell)
                 }
             }
-            .frame(height: height, alignment: .bottom)
-            Rectangle().fill(Tint.text).frame(height: 4)
         }
+        .frame(height: height, alignment: .bottom)
     }
 
     private func bar(_ cell: Cell) -> some View {
-        ZStack(alignment: .bottom) {
-            Tint.bar(cell.tone)
-            Color.white.opacity(0.45).frame(height: 7).frame(maxHeight: .infinity, alignment: .top)
-            Mono(cell.label, size: cell.label.count > 2 ? 13 : 17, color: cell.tone == .wrong ? Ink.paper : Ink.dark)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .padding(.bottom, 4)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 34 + (height - 34) * CGFloat(cell.height))
-        .animation(.easeOut(duration: 0.2), value: cell)
+        Text(cell.label)
+            .font(.system(cell.label.count > 2 ? .footnote : .body, design: .rounded).weight(.semibold))
+            .foregroundStyle(cell.tone == .wrong ? Ink.paper : Ink.dark)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .padding(.bottom, 6)
+            .frame(maxWidth: .infinity)
+            .frame(height: 34 + (height - 34) * CGFloat(cell.height), alignment: .bottom)
+            .background(Tint.bar(cell.tone), in: .rect(cornerRadius: 8))
+            .animation(.snappy(duration: 0.25), value: cell)
     }
 }
 
@@ -63,17 +59,17 @@ private struct Cells: View {
     var body: some View {
         HStack(spacing: 6) {
             ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
-                Mono(cell.label, size: cell.label.count > 2 ? 13 : 18, color: Ink.dark)
+                Text(cell.label)
+                    .font(.system(cell.label.count > 2 ? .footnote : .title3, design: .rounded).weight(.semibold))
+                    .foregroundStyle(cell.tone == .wrong ? Ink.paper : Ink.dark)
                     .lineLimit(2)
                     .minimumScaleFactor(0.6)
-                    .frame(maxWidth: 60, minHeight: 60)
-                    .background(Tint.bar(cell.tone))
-                    .animation(.easeOut(duration: 0.2), value: cell)
+                    .frame(maxWidth: 60, minHeight: 56)
+                    .background(Tint.bar(cell.tone), in: .rect(cornerRadius: 12))
+                    .animation(.snappy(duration: 0.25), value: cell)
             }
         }
-        .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
-        .background(Tint.surface)
     }
 }
 
@@ -88,19 +84,20 @@ private struct Graph: View {
                     var path = SwiftUI.Path()
                     path.move(to: CGPoint(x: CGFloat(edge.fromX) * size.width, y: CGFloat(edge.fromY) * size.height))
                     path.addLine(to: CGPoint(x: CGFloat(edge.toX) * size.width, y: CGFloat(edge.toY) * size.height))
-                    context.stroke(path, with: .color(Tint.border), lineWidth: 4)
+                    context.stroke(path, with: .color(Color(.systemGray3)), style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 }
             }
             ForEach(frame.nodes, id: \.label) { node in
-                Mono(node.label, size: 18, color: Ink.dark)
+                Text(node.label)
+                    .font(.system(.title3, design: .rounded).weight(.semibold))
+                    .foregroundStyle(node.tone == .wrong ? Ink.paper : Ink.dark)
                     .frame(width: 46, height: 46)
-                    .background(Tint.bar(node.tone))
+                    .background(Tint.bar(node.tone), in: .circle)
                     .position(x: CGFloat(node.x) * area.size.width, y: CGFloat(node.y) * area.size.height)
-                    .animation(.easeOut(duration: 0.2), value: node)
+                    .animation(.snappy(duration: 0.25), value: node)
             }
         }
         .frame(height: height)
-        .background(Tint.surface)
     }
 }
 
@@ -110,18 +107,18 @@ struct Variables: View {
     var body: some View {
         Flow(spacing: 6) {
             ForEach(variables, id: \.name) { variable in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Mono(variable.name, size: 14, color: Tint.quiet)
-                    Mono(variable.value, size: 14)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(variable.name).foregroundStyle(.secondary)
+                    Text(variable.value).fontWeight(.semibold)
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .frame(minHeight: 36)
-                .background(Tint.surface)
+                .font(.code(.footnote))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(Tint.fill, in: .rect(cornerRadius: 14))
                 .accessibilityElement(children: .combine)
             }
         }
-        .frame(minHeight: 36, alignment: .top)
+        .frame(minHeight: 32, alignment: .top)
     }
 }
 

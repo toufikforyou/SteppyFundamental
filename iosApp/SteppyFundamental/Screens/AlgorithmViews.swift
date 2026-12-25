@@ -2,122 +2,96 @@ import Shared
 import SwiftUI
 
 struct AlgorithmsTab: View {
-    let open: (Route) -> Void
     @State private var query = ""
     @State private var family: Family?
     @EnvironmentObject private var app: AppLive
     @Environment(\.speech) private var speech
 
     var body: some View {
-        let text = query.trimmingCharacters(in: .whitespaces)
-        let found = app.store.algorithms.filter { item in
-            (family == nil || item.family == family) && (text.isEmpty || item.name.en.localizedCaseInsensitiveContains(text) || item.name.bn.contains(text))
-        }
-        Screen(spacing: 0) {
-            VStack(alignment: .leading, spacing: 12) {
-                Title(words.algorithms[speech], size: 34).padding(.horizontal, Space.edge).padding(.top, 16)
-                SearchBox(text: $query, hint: words.findAlgorithm[speech]).padding(.horizontal, Space.edge)
-                Chips(items: [nil] + Family.entries.map(Optional.some), chosen: family, label: { ($0?.label ?? words.all)[speech] }, onPick: { family = $0 })
-                    .padding(.bottom, 8)
+        let groups = Family.entries
+            .filter { family == nil || $0 == family }
+            .map { item in (family: item, algorithms: app.store.algorithms.filter { $0.family == item && matches($0) }) }
+            .filter { !$0.algorithms.isEmpty }
+        Trail { _ in
+            List {
+                ForEach(groups, id: \.family) { group in
+                    Section(group.family.label[speech]) { ForEach(group.algorithms, id: \.id, content: row) }
+                }
             }
-        } content: {
-            ForEach(found, id: \.id, content: row)
-            if found.isEmpty { Copy(words.noMatch[speech], color: Tint.quiet).padding(.vertical, 24) }
-        } footer: {
-            EmptyView()
+            .overlay {
+                if groups.isEmpty { ContentUnavailableView(words.noMatch[speech], systemImage: "magnifyingglass") }
+            }
+            .navigationTitle(words.algorithms[speech])
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: words.findAlgorithm[speech])
+            .autocorrectionDisabled()
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    FilterMenu(items: Array(Family.entries), label: { $0.label[speech] }, chosen: $family)
+                }
+            }
         }
     }
 
-    @ViewBuilder
+    private func matches(_ item: Algorithm) -> Bool {
+        let text = query.trimmingCharacters(in: .whitespaces)
+        return text.isEmpty || item.name.en.localizedCaseInsensitiveContains(text) || item.name.bn.contains(text)
+    }
+
     private func row(_ algorithm: Algorithm) -> some View {
-        Button { open(.algorithm(algorithm.id)) } label: {
+        NavigationLink(value: Route.algorithm(algorithm.id)) {
             HStack(spacing: 14) {
-                Glyph(icon: Icon.companion.of(family: algorithm.family), tint: Ink.dark)
-                    .frame(width: 44, height: 44)
-                    .background(Ink.stages[algorithm.family == .structure ? 1 : 2])
-                VStack(alignment: .leading, spacing: 0) {
-                    Copy(algorithm.name[speech], size: 18, weight: .bold)
-                    Copy(algorithm.summary[speech], size: 15, color: Tint.quiet)
+                Tile(symbol: algorithm.family.symbol, color: algorithm.family.color)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(algorithm.name[speech]).font(.headline)
+                    Text(algorithm.summary[speech]).font(.subheadline).foregroundStyle(.secondary)
                 }
-                .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-                Mono(algorithm.cost, size: 13).fixedSize()
+                Text(algorithm.cost).font(.code(.footnote)).foregroundStyle(.secondary).fixedSize()
             }
-            .padding(.vertical, 10)
-            .frame(minHeight: 72)
         }
-        .buttonStyle(PressStyle())
-        Rule()
     }
 }
 
 struct AlgorithmView: View {
     let algorithm: Algorithm
-    let onBack: () -> Void
     @StateObject private var player: PlayerLive
     @StateObject private var hand: Live<HandStore, HandState>
     @State private var byHand = false
     @Environment(\.speech) private var speech
 
-    init(app: AppStore, id: String, onBack: @escaping () -> Void) {
+    init(app: AppStore, id: String) {
         algorithm = app.algorithm(id: id)
-        self.onBack = onBack
         _player = StateObject(wrappedValue: Live(app.algorithmPlayer(id: id)))
         _hand = StateObject(wrappedValue: Live(app.hand(id: id)))
     }
 
     var body: some View {
-        if byHand {
-            Screen {
-                header
-            } content: {
-                HandBody(turn: hand.state).padding(.top, 16)
-            } footer: {
-                if hand.state.done {
-                    Outcome(right: true, title: words.byHandDone[speech], why: hand.state.frame.note) {
-                        BigButton(words.again[speech]) { hand.store.restart() }
-                    }
-                } else {
-                    HandButtons(turn: hand.state) { hand.store.choose(yes: $0) }
-                }
-            }
-        } else {
-            Screen {
-                header
-            } content: {
-                PlayerBody(player: player).padding(.top, 16)
-            } footer: {
-                Foot { PlayerControls(player: player) }
-            }
-        }
-    }
-
-    private var header: some View {
-        VStack(spacing: 0) {
-            TopBar(title: algorithm.name[speech], note: algorithm.cost, onBack: onBack)
+        Page {
             if !algorithm.decisions.isEmpty {
-                HStack(spacing: 0) {
-                    mode(words.watch, value: false)
-                    mode(words.doIt, value: true)
+                Picker(algorithm.name[speech], selection: $byHand) {
+                    Text(words.watch[speech]).tag(false)
+                    Text(words.doIt[speech]).tag(true)
                 }
-                .clipShape(SteppedShape())
-                .padding(.horizontal, Space.edge)
+                .pickerStyle(.segmented)
+                .controlSize(.large)
+            }
+            if byHand { HandBody(turn: hand.state) } else { PlayerBody(player: player) }
+        }
+        .bottomBar {
+            if !byHand {
+                PlayerControls(player: player)
+            } else if hand.state.done {
+                Outcome(right: true, title: words.byHandDone[speech], why: hand.state.frame.note) {
+                    MainButton(words.again[speech]) { hand.store.restart() }
+                }
+            } else {
+                HandButtons(turn: hand.state) { hand.store.choose(yes: $0) }
             }
         }
-    }
-
-    private func mode(_ label: Txt, value: Bool) -> some View {
-        let on = byHand == value
-        return Button {
-            player.store.seek(index: player.state.index)
-            byHand = value
-        } label: {
-            Copy(label[speech], weight: .bold, color: on ? Tint.onSelected : Tint.text)
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .background(on ? Tint.selected : Tint.surface)
-        }
-        .buttonStyle(PressStyle())
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .detailTitle(algorithm.name[speech], note: algorithm.cost)
+        .onChange(of: byHand) { player.store.seek(index: player.state.index) }
+        .sensoryFeedback(trigger: hand.state.answered) { _, _ in .success }
+        .sensoryFeedback(trigger: hand.state.missed) { _, missed in missed ? .error : nil }
     }
 }
 
@@ -125,9 +99,12 @@ struct HandBody: View {
     let turn: HandState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        Card {
             BoardView(frame: turn.frame, height: 240)
-            if !turn.done { TikSays(tik: turn.missed ? .oops : .idle, text: turn.missed ? turn.hint : turn.question) }
+            if !turn.done {
+                TikSays(tik: turn.missed ? .oops : .idle, text: turn.missed ? turn.hint : turn.question)
+                if turn.missed { Text(turn.question).foregroundStyle(.secondary) }
+            }
         }
     }
 }
@@ -137,12 +114,9 @@ struct HandButtons: View {
     let onChoose: (Bool) -> Void
 
     var body: some View {
-        Foot {
-            if turn.missed { Copy(turn.question, weight: .semibold) }
-            HStack(spacing: 12) {
-                BigButton(turn.no, look: .strong, height: 64) { onChoose(false) }
-                BigButton(turn.yes, look: .strong, height: 64) { onChoose(true) }
-            }
+        HStack(spacing: 12) {
+            SideButton(turn.no, floating: true) { onChoose(false) }
+            SideButton(turn.yes, floating: true) { onChoose(true) }
         }
     }
 }

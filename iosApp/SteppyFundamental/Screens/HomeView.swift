@@ -1,84 +1,36 @@
 import Shared
 import SwiftUI
 
-private enum Tab: CaseIterable {
+private enum Place: Hashable {
     case path, algorithms, solve, review, me
+}
 
-    var label: Txt {
-        switch self {
-        case .path: words.path
-        case .algorithms: words.algorithms
-        case .solve: words.solve
-        case .review: words.review
-        case .me: words.me
-        }
-    }
+struct HomeView: View {
+    let start: (LessonEntry) -> Void
+    @State private var place = Place.path
+    @EnvironmentObject private var app: AppLive
+    @Environment(\.speech) private var speech
 
-    var icon: Icon {
-        switch self {
-        case .path: .path
-        case .algorithms: .algorithms
-        case .solve: .solve
-        case .review: .review
-        case .me: .me
+    var body: some View {
+        TabView(selection: $place) {
+            Tab(words.path[speech], systemImage: "stairs", value: .path) { PathTab(start: start) }
+            Tab(words.algorithms[speech], systemImage: "chart.bar.fill", value: .algorithms) { AlgorithmsTab() }
+            Tab(words.solve[speech], systemImage: "puzzlepiece.fill", value: .solve) { SolveTab() }
+            Tab(words.review[speech], systemImage: "clock.arrow.circlepath", value: .review) { ReviewTab(start: start) }
+                .badge(app.state.due.count)
+            Tab(words.me[speech], systemImage: "person.fill", value: .me) { MeTab() }
         }
     }
 }
 
-struct HomeView: View {
-    let open: (Route) -> Void
-    let start: (LessonEntry) -> Void
-    @State private var tab = Tab.path
+struct SpeechPicker: View {
+    @EnvironmentObject private var app: AppLive
     @Environment(\.speech) private var speech
 
     var body: some View {
-        VStack(spacing: 0) {
-            ZStack {
-                page(.path) { PathTab(start: start) }
-                page(.algorithms) { AlgorithmsTab(open: open) }
-                page(.solve) { SolveTab(open: open) }
-                page(.review) { ReviewTab(start: start) }
-                page(.me) { MeTab(open: open) }
-            }
-            bar
+        Picker(words.appLanguage[speech], selection: Binding(get: { app.state.speech }, set: { app.store.speak(speech: $0) })) {
+            Text("English").tag(Speech.english)
+            Text("বাংলা").tag(Speech.bangla)
         }
-        .background(Tint.background.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
-    }
-
-    private func page<Content: View>(_ item: Tab, @ViewBuilder content: () -> Content) -> some View {
-        content()
-            .opacity(tab == item ? 1 : 0)
-            .allowsHitTesting(tab == item)
-            .accessibilityHidden(tab != item)
-    }
-
-    private var bar: some View {
-        VStack(spacing: 0) {
-            Rule()
-            HStack(spacing: 0) {
-                ForEach(Tab.allCases, id: \.self) { item in
-                    let on = item == tab
-                    Button { tab = item } label: {
-                        VStack(spacing: 3) {
-                            Glyph(icon: item.icon, tint: on ? Tint.text : Tint.quiet, size: 25, fill: on ? Ink.action : nil, weight: 2)
-                            SwiftUI.Text(item.label[speech])
-                                .font(.anek(12, on ? .bold : .semibold))
-                                .foregroundStyle(on ? Tint.text : Tint.quiet)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 9)
-                        .padding(.bottom, 4)
-                    }
-                    .buttonStyle(PressStyle())
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                }
-            }
-            .frame(maxWidth: Space.reading)
-            .padding(.horizontal, 4)
-        }
-        .background(Tint.surface.ignoresSafeArea())
     }
 }

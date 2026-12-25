@@ -5,20 +5,33 @@ typealias PlayerLive = Live<PlayerStore, PlayerState>
 
 struct PlayerBody: View {
     @ObservedObject var player: PlayerLive
+    @Environment(\.speech) private var speech
 
     var body: some View {
         let state = player.state
         let frame = state.frame
-        VStack(alignment: .leading, spacing: 12) {
-            BoardView(frame: frame)
-            Copy(frame.note, size: 18, weight: .semibold)
-                .frame(maxWidth: .infinity, minHeight: 48, alignment: .topLeading)
-                .announces(state.playing ? "" : frame.note)
-            Variables(variables: frame.variables)
-            if state.languages.count > 1 {
-                Chips(items: state.languages, chosen: state.language, edge: 0, label: { $0 }, onPick: { player.store.show(language: $0) })
+        VStack(alignment: .leading, spacing: 16) {
+            Card {
+                BoardView(frame: frame)
+                Text(frame.note)
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 46, alignment: .topLeading)
+                    .announces(state.playing ? "" : frame.note)
+                Variables(variables: frame.variables)
             }
-            CodePanel(lines: state.code, marked: { state.highlighted(row: Int32($0)) })
+            VStack(alignment: .leading, spacing: 4) {
+                if state.languages.count > 1 {
+                    HStack {
+                        Text(words.codeLanguage[speech]).font(.headline)
+                        Spacer()
+                        Picker(words.codeLanguage[speech], selection: language) {
+                            ForEach(state.languages, id: \.self) { Text($0).tag($0) }
+                        }
+                    }
+                    .padding(.leading, 4)
+                }
+                CodePanel(lines: state.code, marked: { state.highlighted(row: Int32($0)) })
+            }
             Inputs(player: player)
         }
         .task(id: state.playing) {
@@ -27,6 +40,10 @@ struct PlayerBody: View {
                 if !Task.isCancelled { player.store.tick() }
             }
         }
+    }
+
+    private var language: Binding<String> {
+        Binding(get: { player.state.language }, set: { player.store.show(language: $0) })
     }
 }
 
@@ -38,18 +55,23 @@ private struct Inputs: View {
         let inputs = player.state.inputs.filter(\.editable)
         if !inputs.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Copy(words.yourNumbers[speech], weight: .bold)
-                ForEach(inputs, id: \.name) { input in
-                    HStack(spacing: 12) {
-                        Mono(input.name, color: Tint.quiet)
-                        SearchBox(text: Binding(get: { input.value }, set: { player.store.edit(name: input.name, value: $0) }), hint: input.name, code: true)
+                Text(words.yourNumbers[speech]).font(.headline).padding(.leading, 4)
+                Rows(items: inputs) { _, input in
+                    HStack(spacing: 14) {
+                        Text(input.name).foregroundStyle(.secondary)
+                        TextField(input.name, text: Binding(get: { input.value }, set: { player.store.edit(name: input.name, value: $0) }))
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .submitLabel(.done)
                     }
+                    .font(.code())
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 50)
                 }
                 if player.state.inputError {
-                    Copy(words.badInput[speech], size: 16, weight: .semibold, color: Tint.notYet)
+                    Text(words.badInput[speech]).font(.subheadline).foregroundStyle(Tint.notYet).padding(.leading, 4)
                 }
             }
-            .padding(.top, 8)
         }
     }
 }
@@ -60,11 +82,16 @@ struct PlayerControls: View {
 
     var body: some View {
         let state = player.state
-        Scrubber(index: Int(state.index), last: Int(state.last)) { player.store.seek(index: Int32($0)) }
-        HStack(spacing: 10) {
-            StepButton(icon: .stepBack, label: words.stepBack[speech]) { player.store.back() }.disabled(state.index == 0)
-            BigButton((state.playing ? words.pause : state.index == state.last ? words.playAgain : words.play)[speech]) { player.store.toggle() }
-            StepButton(icon: .stepForward, label: words.stepForward[speech]) { player.store.next() }.disabled(state.index == state.last)
+        ControlPanel {
+            Scrubber(index: Int(state.index), last: Int(state.last)) { player.store.seek(index: Int32($0)) }
+            HStack(spacing: 12) {
+                StepButton(symbol: "backward.frame.fill", label: words.stepBack[speech]) { player.store.back() }.disabled(state.index == 0)
+                MainButton(
+                    (state.playing ? words.pause : state.index == state.last ? words.playAgain : words.play)[speech],
+                    symbol: state.playing ? "pause.fill" : "play.fill"
+                ) { player.store.toggle() }
+                StepButton(symbol: "forward.frame.fill", label: words.stepForward[speech]) { player.store.next() }.disabled(state.index == state.last)
+            }
         }
     }
 }
@@ -76,28 +103,17 @@ struct Scrubber: View {
     @Environment(\.speech) private var speech
 
     var body: some View {
-        HStack(spacing: 12) {
-            GeometryReader { area in
-                let thumb: CGFloat = 20
-                let at = (area.size.width - thumb) * (last == 0 ? 0 : CGFloat(index) / CGFloat(last))
-                ZStack(alignment: .leading) {
-                    Tint.raised.frame(height: 8)
-                    Tint.selected.frame(width: at + thumb / 2, height: 8)
-                    Tint.selected.frame(width: thumb, height: 26).offset(x: at)
-                }
-                .frame(maxHeight: .infinity)
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 0).onChanged { onSeek(Int((($0.location.x / area.size.width) * CGFloat(last)).rounded())) })
-            }
-            .frame(height: 44)
-            Copy(words.outOf(count: Int32(index + 1), total: Int32(last + 1), speech: speech), size: 15, weight: .semibold, color: Tint.quiet)
+        let place = words.outOf(count: Int32(index + 1), total: Int32(last + 1), speech: speech)
+        HStack(spacing: 14) {
+            Slider(value: Binding(get: { Double(index) }, set: { onSeek(Int($0.rounded())) }), in: 0...Double(max(last, 1)))
+                .disabled(last == 0)
+                .accessibilityLabel(words.step[speech])
+                .accessibilityValue(place)
+            Text(place)
+                .font(.footnote.monospacedDigit())
+                .foregroundStyle(.secondary)
                 .fixedSize()
-        }
-        .accessibilityElement()
-        .accessibilityLabel(words.step[speech])
-        .accessibilityValue(words.outOf(count: Int32(index + 1), total: Int32(last + 1), speech: speech))
-        .accessibilityAdjustableAction { direction in
-            onSeek(direction == .increment ? index + 1 : index - 1)
+                .accessibilityHidden(true)
         }
     }
 }

@@ -27,7 +27,7 @@ Kotlin Multiplatform holds everything that is not a screen, and each platform ha
 | --- | --- |
 | `shared` | Python engine, lessons, algorithms, problems, animations, progress, colors, icons and all text |
 | `androidApp` | Android UI in Jetpack Compose |
-| `iosApp` | iOS UI in SwiftUI |
+| `iosApp` | iOS UI in SwiftUI, built from native iOS controls |
 
 ## Run it
 
@@ -92,4 +92,4 @@ Signing keys, `local.properties`, `.env` files and Google service files are igno
 
 ## Fonts
 
-Anek Bangla and JetBrains Mono, both under the SIL Open Font License. The licenses are in `licenses`.
+The Android app uses Anek Bangla and JetBrains Mono, both under the SIL Open Font License. The iOS app uses the system fonts. The licenses are in `licenses`.

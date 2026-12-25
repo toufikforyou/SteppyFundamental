@@ -1,31 +1,16 @@
 import Shared
 import SwiftUI
 
-struct Glyph: View {
-    let icon: Icon
-    var tint = Tint.text
-    var size: CGFloat = 26
-    var fill: Color?
-    var weight: CGFloat = 2.6
-
-    var body: some View {
-        Canvas { context, area in
-            var path = SwiftUI.Path()
-            for line in icon.lines {
-                path.addLines(line.dots.map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) })
-                if line.closed { path.closeSubpath() }
-            }
-            context.scaleBy(x: area.width / CGFloat(Icon.companion.SIZE), y: area.height / CGFloat(Icon.companion.SIZE))
-            if icon.solid {
-                context.fill(path, with: .color(tint))
-            } else {
-                if let fill { context.fill(path, with: .color(fill)) }
-                context.stroke(path, with: .color(tint), lineWidth: weight)
-            }
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
+extension Family {
+    var symbol: String {
+        if self == .search { return "magnifyingglass" }
+        if self == .sort { return "arrow.up.arrow.down" }
+        if self == .structure { return "square.stack.3d.up.fill" }
+        if self == .graph { return "point.3.connected.trianglepath.dotted" }
+        return "arrow.left.and.right"
     }
+
+    var color: Color { Ink.stages[self == .structure ? 1 : 2] }
 }
 
 struct TikImage: View {
@@ -69,23 +54,15 @@ private struct PixelImage: View {
     }
 }
 
-struct Meter: View {
+struct Strength: View {
     let filled: Int
     let count: Int
     var label = ""
-    var on = Tint.text
-    var off = Tint.border
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 2) {
-            ForEach(0..<count, id: \.self) { index in
-                Rectangle()
-                    .fill(index < filled ? on : off)
-                    .frame(width: 9, height: 8 * CGFloat(index + 1))
-            }
-        }
-        .accessibilityElement()
-        .accessibilityLabel(label)
-        .accessibilityHidden(label.isEmpty)
+        Image(systemName: "cellularbars", variableValue: Double(filled) / Double(count))
+            .foregroundStyle(Tint.accent)
+            .accessibilityLabel(label)
+            .accessibilityHidden(label.isEmpty)
     }
 }

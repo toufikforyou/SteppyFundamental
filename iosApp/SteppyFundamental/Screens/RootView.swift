@@ -2,8 +2,7 @@ import Shared
 import SwiftUI
 
 enum Route: Hashable {
-    case level
-    case languages(stage: Int)
+    case languages
     case algorithm(String)
     case problem(String)
     case watch(String)
@@ -24,59 +23,54 @@ enum LessonEntry: Identifiable {
 
 struct RootView: View {
     @EnvironmentObject private var app: AppLive
-    @State private var path: [Route] = []
     @State private var entry: LessonEntry?
 
     var body: some View {
-        NavigationStack(path: $path) {
-            Group {
-                if app.state.started {
-                    HomeView(open: { path.append($0) }, start: { entry = $0 })
-                } else {
-                    WelcomeView { speech in
-                        app.store.speak(speech: speech)
-                        path.append(.level)
-                    }
-                }
+        Group {
+            if app.state.started {
+                HomeView { entry = $0 }
+            } else {
+                OnboardingView()
             }
-            .navigationDestination(for: Route.self, destination: screen)
         }
+        .tint(Tint.accent)
         .fullScreenCover(item: $entry) { entry in
-            LessonView(app: app.store, entry: entry).environment(\.speech, app.state.speech)
+            LessonView(app: app.store, entry: entry)
+                .environment(\.speech, app.state.speech)
+                .tint(Tint.accent)
+        }
+    }
+}
+
+struct Trail<Root: View>: View {
+    @ViewBuilder let root: (@escaping (Route) -> Void) -> Root
+    @State private var path: [Route] = []
+    @EnvironmentObject private var app: AppLive
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            root { path.append($0) }.navigationDestination(for: Route.self, destination: screen)
         }
     }
 
     @ViewBuilder
     private func screen(_ route: Route) -> some View {
         switch route {
-        case .level:
-            LevelView { path.append(.languages(stage: $0)) }
-        case .languages(let stage):
-            LanguagesView(first: stage > 0, chosen: app.state.language) {
-                if stage > 0 {
-                    app.store.begin(stage: Int32(stage))
-                    path = []
-                } else {
-                    leave()
-                }
-            }
+        case .languages:
+            LanguageSettingView()
         case .algorithm(let id):
-            AlgorithmView(app: app.store, id: id, onBack: leave)
+            AlgorithmView(app: app.store, id: id)
         case .problem(let id):
             let problem = app.store.problem(id: id)
             if problem.linked {
-                LinkedView(problem: problem, handle: app.state.handle, onBack: leave)
+                LinkedView(problem: problem, handle: app.state.handle)
             } else {
-                ProblemView(app: app.store, problem: problem, open: { path.append($0) }, onBack: leave)
+                ProblemView(app: app.store, problem: problem) { path.append($0) }
             }
         case .watch(let id):
-            WatchView(app: app.store, id: id, onCode: { path.append(.code(id)) }, onBack: leave)
+            WatchView(app: app.store, id: id) { path.append(.code(id)) }
         case .code(let id):
-            CodeView(app: app.store, id: id, onDone: { path = [] }, onBack: leave)
+            CodeView(app: app.store, id: id) { path = [] }
         }
-    }
-
-    private func leave() {
-        if !path.isEmpty { path.removeLast() }
     }
 }

@@ -1,38 +1,62 @@
 import Shared
 import SwiftUI
 
-struct WelcomeView: View {
+private enum Ask: Hashable {
+    case level
+    case languages(stage: Int)
+}
+
+struct OnboardingView: View {
+    @State private var path: [Ask] = []
+    @EnvironmentObject private var app: AppLive
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            WelcomeView { speech in
+                app.store.speak(speech: speech)
+                path.append(.level)
+            }
+            .navigationDestination(for: Ask.self) { ask in
+                switch ask {
+                case .level:
+                    LevelView { path.append(.languages(stage: $0)) }
+                case .languages(let stage):
+                    FirstLanguageView(chosen: app.state.language) { app.store.begin(stage: Int32(stage)) }
+                }
+            }
+        }
+    }
+}
+
+private struct WelcomeView: View {
     let onPick: (Speech) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 12) {
-                    LogoImage(width: 40)
-                    Title("Steppy Fundamental", size: 20, color: Ink.dark)
-                }
-                Title(words.headline.en, size: 44, color: Ink.dark)
-                Copy(words.headline.bn, size: 20, weight: .semibold, color: Ink.dark)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                LogoImage(width: 30)
+                Text("Steppy Fundamental").font(.headline)
             }
-            .padding(.horizontal, Space.edge)
-            .padding(.top, 20)
-            StageBars(low: 0.3, rise: 0.16, colors: Ink.stages, tik: .idle, on: 0)
-                .padding(.top, 16)
-            VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Copy(words.askSpeech.en, size: 18, weight: .semibold, color: Ink.paper)
-                    Copy(words.askSpeech.bn, size: 16, color: Ink.bannerQuiet)
-                }
-                HStack(spacing: 12) {
-                    BigButton("বাংলা", look: .paper, height: 60) { onPick(.bangla) }
-                    BigButton("English", look: .paper, height: 60) { onPick(.english) }
-                }
-            }
-            .padding(Space.edge)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Ink.dark.ignoresSafeArea())
+            Text(words.headline.en).font(.largeTitle.bold()).padding(.top, 12)
+            Text(words.headline.bn).font(.title3).foregroundStyle(.secondary)
+            StageBars(low: 0.3, rise: 0.16, colors: Ink.stages, tik: .idle, on: 0).padding(.top, 12)
         }
-        .background(Ink.action.ignoresSafeArea())
+        .frame(maxWidth: Space.reading, alignment: .leading)
+        .padding(.horizontal, 28)
+        .padding(.vertical, 20)
+        .frame(maxWidth: .infinity)
+        .background(Tint.background)
+        .bottomBar {
+            VStack(spacing: 2) {
+                Text(words.askSpeech.en).font(.headline)
+                Text(words.askSpeech.bn).font(.subheadline).foregroundStyle(.secondary)
+            }
+            .multilineTextAlignment(.center)
+            HStack(spacing: 12) {
+                MainButton("বাংলা", floating: true) { onPick(.bangla) }
+                MainButton("English", floating: true) { onPick(.english) }
+            }
+        }
         .toolbar(.hidden, for: .navigationBar)
     }
 }
@@ -46,14 +70,15 @@ struct StageBars: View {
 
     var body: some View {
         GeometryReader { area in
-            HStack(alignment: .bottom, spacing: 0) {
+            HStack(alignment: .bottom, spacing: 8) {
                 ForEach(0..<5, id: \.self) { index in
                     VStack(spacing: 0) {
-                        if index == on { TikImage(tik: tik, width: 72) }
+                        if index == on { TikImage(tik: tik, width: 64).fixedSize() }
                         colors[index % colors.count]
-                            .overlay(alignment: .top) { Color.white.opacity(0.45).frame(height: 10) }
+                            .clipShape(.rect(cornerRadius: 14))
                             .frame(height: area.size.height * (low + rise * CGFloat(index)))
                     }
+                    .frame(maxWidth: .infinity)
                 }
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
@@ -61,127 +86,116 @@ struct StageBars: View {
     }
 }
 
-struct LevelView: View {
+private struct LevelView: View {
     let onPick: (Int) -> Void
     @State private var chosen = 0
     @Environment(\.speech) private var speech
 
     var body: some View {
-        Screen(spacing: 12) {
-            VStack(alignment: .leading, spacing: 8) {
-                Title(words.askLevel[speech], size: 34)
-                Copy(words.levelNote[speech], color: Tint.quiet)
+        List {
+            Section {
+                ForEach(Array(words.levels.enumerated()), id: \.offset) { index, level in row(level, index: index) }
+            } header: {
+                Text(words.askLevel[speech]).font(.largeTitle.bold()).foregroundStyle(Color.primary).textCase(nil).padding(.bottom, 8)
+            } footer: {
+                Text(words.levelNote[speech])
             }
-            .padding(.horizontal, Space.edge)
-            .padding(.top, 20)
-            .padding(.bottom, 20)
-        } content: {
-            ForEach(Array(words.levels.enumerated()), id: \.offset) { index, level in
-                row(level, index: index)
-            }
-        } footer: {
-            Foot { BigButton(words.goOn[speech]) { onPick(Int(words.levels[chosen].stage)) } }
         }
+        .navigationBarTitleDisplayMode(.inline)
+        .bottomBar { MainButton(words.goOn[speech], floating: true) { onPick(Int(words.levels[chosen].stage)) } }
     }
 
     private func row(_ level: Level, index: Int) -> some View {
-        let on = index == chosen
-        return Button { chosen = index } label: {
-            HStack(spacing: 18) {
-                Meter(filled: index + 1, count: 4, on: on ? Ink.action : Tint.text, off: on ? Tint.onSelected.opacity(0.3) : Tint.raised)
+        Button { chosen = index } label: {
+            HStack(spacing: 14) {
+                Strength(filled: index + 1, count: 4).font(.title2)
                 VStack(alignment: .leading, spacing: 2) {
-                    Copy(level.name[speech], size: 19, weight: .bold, color: on ? Tint.onSelected : Tint.text)
-                    Copy(level.note[speech], size: 15, color: on ? Tint.onSelected : Tint.quiet)
+                    Text(level.name[speech]).font(.headline).foregroundStyle(Color.primary)
+                    Text(level.note[speech]).font(.subheadline).foregroundStyle(Color.secondary)
                 }
                 Spacer(minLength: 0)
+                if index == chosen { Image(systemName: "checkmark").fontWeight(.semibold).accessibilityHidden(true) }
             }
-            .multilineTextAlignment(.leading)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 14)
-            .frame(minHeight: 92)
+            .padding(.vertical, 4)
         }
-        .buttonStyle(SteppedStyle(color: on ? Tint.selected : Tint.surface))
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityAddTraits(index == chosen ? .isSelected : [])
     }
 }
 
-struct LanguagesView: View {
-    let first: Bool
+private struct FirstLanguageView: View {
+    @State var chosen: String
     let onDone: () -> Void
-    @State private var query = ""
-    @State private var chosen: String
     @EnvironmentObject private var app: AppLive
     @Environment(\.speech) private var speech
 
-    init(first: Bool, chosen: String, onDone: @escaping () -> Void) {
-        self.first = first
-        self.onDone = onDone
-        _chosen = State(initialValue: chosen)
-    }
-
     var body: some View {
-        let text = query.trimmingCharacters(in: .whitespaces)
-        let found = app.store.languages.filter { text.isEmpty || $0.name.localizedCaseInsensitiveContains(text) }
-        Screen(spacing: 8) {
-            VStack(alignment: .leading, spacing: 0) {
-                if first {
-                    Title(words.askLanguage[speech], size: 34).padding(.horizontal, Space.edge).padding(.top, 20)
-                } else {
-                    TopBar(title: words.askLanguage[speech], onBack: onDone)
-                }
-                SearchBox(text: $query, hint: words.findLanguage[speech])
-                    .padding(.horizontal, Space.edge)
-                    .padding(.vertical, 14)
-            }
-        } content: {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
-                ForEach(found, id: \.name, content: tile)
-            }
-            if found.isEmpty { Copy(words.noLanguage[speech], color: Tint.quiet).padding(.vertical, 16) }
-            VStack(alignment: .leading, spacing: 8) {
-                legend(3, words.languageFull)
-                legend(2, words.languageRead)
-                legend(1, words.languageLater)
-            }
-            .padding(.top, 16)
-        } footer: {
-            Foot {
-                Copy(words.pythonFirst[speech], size: 16, color: Tint.quiet)
-                BigButton(words.goOn[speech]) {
+        LanguageList(chosen: $chosen)
+            .navigationTitle(words.askLanguage[speech])
+            .navigationBarTitleDisplayMode(.large)
+            .bottomBar {
+                MainButton(words.goOn[speech], floating: true) {
                     app.store.useLanguage(name: chosen)
                     onDone()
                 }
             }
+    }
+}
+
+struct LanguageSettingView: View {
+    @EnvironmentObject private var app: AppLive
+    @Environment(\.speech) private var speech
+
+    var body: some View {
+        LanguageList(chosen: Binding(get: { app.state.language }, set: { app.store.useLanguage(name: $0) }))
+            .detailTitle(words.codeLanguage[speech])
+    }
+}
+
+private struct LanguageList: View {
+    @Binding var chosen: String
+    @State private var query = ""
+    @EnvironmentObject private var app: AppLive
+    @Environment(\.speech) private var speech
+
+    var body: some View {
+        let text = query.trimmingCharacters(in: .whitespaces)
+        let found = app.store.languages.filter { text.isEmpty || $0.name.localizedCaseInsensitiveContains(text) }
+        List {
+            group(found, .full, words.languageFull, note: words.pythonFirst)
+            group(found, .read, words.languageRead)
+            group(found, .later, words.languageLater)
         }
+        .overlay {
+            if found.isEmpty { ContentUnavailableView(words.noLanguage[speech], systemImage: "magnifyingglass") }
+        }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: words.findLanguage[speech])
+        .autocorrectionDisabled()
     }
 
-    private func legend(_ bars: Int, _ text: Txt) -> some View {
-        HStack(spacing: 12) {
-            Meter(filled: bars, count: 3)
-            Copy(text[speech], size: 16)
-        }
-    }
-
-    private func tile(_ language: CodeLanguage) -> some View {
-        let on = language.name == chosen
-        let open = language.support != .later
-        let front = on ? Tint.onSelected : open ? Tint.text : Tint.quiet
-        return Button { chosen = language.name } label: {
-            HStack(spacing: 8) {
-                Copy(language.name, weight: .bold, color: front)
-                Spacer(minLength: 0)
-                if open {
-                    Meter(filled: Int(language.support.ordinal) + 1, count: 3, on: front, off: on ? front.opacity(0.3) : Tint.border)
-                } else {
-                    Copy(words.later[speech], size: 14, color: Tint.quiet)
-                }
+    @ViewBuilder
+    private func group(_ found: [CodeLanguage], _ support: Support, _ title: Txt, note: Txt? = nil) -> some View {
+        let languages = found.filter { $0.support == support }
+        if !languages.isEmpty {
+            Section {
+                ForEach(languages, id: \.name, content: row)
+            } header: {
+                Text(title[speech]).textCase(nil)
+            } footer: {
+                if let note { Text(note[speech]) }
             }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 60)
-            .background(on ? Tint.selected : Tint.surface)
         }
-        .buttonStyle(PressStyle())
+    }
+
+    private func row(_ language: CodeLanguage) -> some View {
+        let open = language.support != .later
+        return Button { chosen = language.name } label: {
+            HStack {
+                Text(language.name).foregroundStyle(open ? Color.primary : Color.secondary)
+                Spacer(minLength: 0)
+                if language.name == chosen { Image(systemName: "checkmark").fontWeight(.semibold).accessibilityHidden(true) }
+            }
+        }
         .disabled(!open)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityAddTraits(language.name == chosen ? .isSelected : [])
     }
 }

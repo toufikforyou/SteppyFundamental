@@ -2,56 +2,60 @@ import Shared
 import SwiftUI
 
 struct SolveTab: View {
-    let open: (Route) -> Void
     @State private var source: Source?
     @EnvironmentObject private var app: AppLive
     @Environment(\.speech) private var speech
 
     var body: some View {
-        let own = app.store.problems.filter { !$0.linked }
-        let solved = own.filter { app.state.solved.contains($0.id) }.count
-        Screen(spacing: 0) {
-            Title(words.solve[speech], size: 34).padding(.horizontal, Space.edge).padding(.top, 16).padding(.bottom, 12)
-        } content: {
-            ActionCard {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Title(words.ownProblems[speech], size: 24, color: Ink.dark)
-                    Spacer(minLength: 0)
-                    Copy(words.outOf(count: Int32(solved), total: Int32(own.count), speech: speech), size: 16, weight: .bold, color: Ink.dark)
-                }
-                .padding(.bottom, 16)
-                if let next = own.first(where: { !app.state.solved.contains($0.id) }) {
-                    BigButton(words.nextProblem(name: next.name[speech], speech: speech), look: .ink) { open(.problem(next.id)) }
-                } else {
-                    Copy(words.allSolved[speech], weight: .bold, color: Ink.dark)
+        Trail { open in
+            List {
+                Section { hero(open).padding(.vertical, 8) }
+                ForEach(Source.entries.filter { source == nil || $0 == source }, id: \.self) { place in
+                    Section(place.label) {
+                        ForEach(app.store.problems.filter { $0.source == place }, id: \.id, content: row)
+                    }
                 }
             }
-            Chips(items: [nil] + Source.entries.map(Optional.some), chosen: source, edge: 0, label: { $0?.label ?? words.all[speech] }, onPick: { source = $0 })
-                .padding(.top, 16)
-                .padding(.bottom, 4)
-            ForEach(app.store.problems.filter { source == nil || $0.source == source }, id: \.id, content: row)
-        } footer: {
-            EmptyView()
+            .navigationTitle(words.solve[speech])
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    FilterMenu(items: Array(Source.entries), label: \.label, chosen: $source)
+                }
+            }
         }
     }
 
-    @ViewBuilder
-    private func row(_ problem: Problem) -> some View {
-        let place = problem.linked ? "\(problem.source.label), " : ""
-        Button { open(.problem(problem.id)) } label: {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Copy(problem.name[speech], size: 18, weight: .bold)
-                    Copy("\(place)\(problem.topic[speech]), \(problem.level[speech])", size: 15, color: Tint.quiet)
-                }
-                Spacer(minLength: 0)
-                if app.state.solved.contains(problem.id) { Copy(words.solved[speech], size: 15, weight: .bold, color: Tint.right) }
+    private func hero(_ open: @escaping (Route) -> Void) -> some View {
+        let own = app.store.problems.filter { !$0.linked }
+        let solved = own.filter { app.state.solved.contains($0.id) }.count
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(words.ownProblems[speech]).font(.title3.bold())
+                Spacer(minLength: 8)
+                Text(words.outOf(count: Int32(solved), total: Int32(own.count), speech: speech)).font(.subheadline).foregroundStyle(.secondary)
             }
-            .padding(.vertical, 10)
-            .frame(minHeight: 68)
+            ProgressView(value: Double(solved), total: Double(own.count)).accessibilityHidden(true)
+            if let next = own.first(where: { !app.state.solved.contains($0.id) }) {
+                MainButton(words.nextProblem(name: next.name[speech], speech: speech)) { open(.problem(next.id)) }
+            } else {
+                Label(words.allSolved[speech], systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(Tint.right)
+            }
         }
-        .buttonStyle(PressStyle())
-        Rule()
+    }
+
+    private func row(_ problem: Problem) -> some View {
+        NavigationLink(value: Route.problem(problem.id)) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(problem.name[speech]).font(.headline)
+                    Text("\(problem.topic[speech]), \(problem.level[speech])").font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                if app.state.solved.contains(problem.id) {
+                    Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(Tint.right).accessibilityLabel(words.solved[speech])
+                }
+            }
+        }
     }
 }
 
@@ -59,47 +63,39 @@ struct ProblemView: View {
     let app: AppStore
     let problem: Problem
     let open: (Route) -> Void
-    let onBack: () -> Void
     @State private var hint = false
     @Environment(\.speech) private var speech
 
     var body: some View {
-        Screen {
-            TopBar(title: problem.name[speech], note: problem.level[speech], onBack: onBack)
-        } content: {
-            Copy(problem.statement[speech], size: 18).padding(.top, 8)
-            if problem.window > 0 { WindowTry(app: app, id: problem.id) } else { examples }
-            if hint {
-                Card(color: Tint.surface) { Copy(problem.hint[speech], weight: .semibold) }
+        List {
+            Section { Text(problem.statement[speech]) }
+            if problem.window > 0 {
+                Section { WindowTry(app: app, id: problem.id).padding(.vertical, 6) }
             } else {
-                LinkButton(words.hint[speech]) { hint = true }
+                Section(words.example[speech]) { ForEach(Array(problem.cases.prefix(2).enumerated()), id: \.offset) { _, item in example(item) } }
             }
-        } footer: {
-            Foot {
-                HStack(spacing: 12) {
-                    BigButton(words.watchIdea[speech], look: .soft) { open(.watch(problem.id)) }
-                    BigButton(words.writeCode[speech]) { open(.code(problem.id)) }
-                }
+            Section {
+                DisclosureGroup(words.hint[speech], isExpanded: $hint) { Text(problem.hint[speech]) }
             }
         }
+        .bottomBar {
+            HStack(spacing: 12) {
+                SideButton(words.watchIdea[speech], floating: true) { open(.watch(problem.id)) }
+                MainButton(words.writeCode[speech], floating: true) { open(.code(problem.id)) }
+            }
+        }
+        .detailTitle(problem.name[speech], note: problem.level[speech])
     }
 
-    private var examples: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Copy(words.example[speech], weight: .bold)
-            ForEach(Array(problem.cases.prefix(2).enumerated()), id: \.offset) { _, item in
-                VStack(alignment: .leading, spacing: 4) {
-                    Mono(item.args)
-                    HStack(spacing: 8) {
-                        Copy(words.gives[speech], size: 15, color: Tint.quiet)
-                        Mono(item.answer, size: 18)
-                    }
-                }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Tint.surface)
+    private func example(_ item: Case) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(item.args).font(.code(.subheadline))
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(words.gives[speech]).font(.subheadline).foregroundStyle(.secondary)
+                Text(item.answer).font(.code().weight(.semibold))
             }
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -113,39 +109,38 @@ private struct WindowTry: View {
 
     var body: some View {
         let state = window.state
-        Copy(words.tapWindow(size: state.size, speech: speech), weight: .bold)
-        Bars(cells: state.cells, height: 200) { window.store.pick(index: Int32($0)) }
-        VStack(alignment: .leading, spacing: 4) {
-            Mono(state.sum, size: 26)
-            Copy(state.note, color: Tint.quiet)
+        VStack(alignment: .leading, spacing: 14) {
+            Text(words.tapWindow(size: state.size, speech: speech)).font(.headline)
+            Bars(cells: state.cells, height: 180) { window.store.pick(index: Int32($0)) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(state.sum).font(.title2.bold().monospacedDigit())
+                Text(state.note).foregroundStyle(.secondary)
+            }
+            .announces(state.sum + ". " + state.note)
         }
-        .announces(state.sum + ". " + state.note)
+        .sensoryFeedback(.selection, trigger: state.start)
     }
 }
 
 struct WatchView: View {
     let problem: Problem
     let onCode: () -> Void
-    let onBack: () -> Void
     @StateObject private var player: PlayerLive
     @Environment(\.speech) private var speech
 
-    init(app: AppStore, id: String, onCode: @escaping () -> Void, onBack: @escaping () -> Void) {
+    init(app: AppStore, id: String, onCode: @escaping () -> Void) {
         problem = app.problem(id: id)
         self.onCode = onCode
-        self.onBack = onBack
         _player = StateObject(wrappedValue: Live(app.problemPlayer(id: id)))
     }
 
     var body: some View {
-        Screen {
-            TopBar(title: problem.name[speech], onBack: onBack)
-        } content: {
-            PlayerBody(player: player).padding(.top, 8)
-            BigButton(words.writeCode[speech], look: .soft, action: onCode)
-        } footer: {
-            Foot { PlayerControls(player: player) }
-        }
+        Page { PlayerBody(player: player) }
+            .bottomBar { PlayerControls(player: player) }
+            .detailTitle(problem.name[speech])
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { Button(words.writeCode[speech], action: onCode).tint(.primary) }
+            }
     }
 }
 
@@ -156,46 +151,53 @@ private struct Replay: Hashable {
 struct CodeView: View {
     let problem: Problem
     let onDone: () -> Void
-    let onBack: () -> Void
     @StateObject private var code: Live<CodeStore, CodeState>
     @State private var replay: Replay?
+    @State private var resetting = false
     @Environment(\.speech) private var speech
 
-    init(app: AppStore, id: String, onDone: @escaping () -> Void, onBack: @escaping () -> Void) {
+    init(app: AppStore, id: String, onDone: @escaping () -> Void) {
         problem = app.problem(id: id)
         self.onDone = onDone
-        self.onBack = onBack
         _code = StateObject(wrappedValue: Live(app.code(id: id)))
     }
 
     var body: some View {
         let state = code.state
-        Screen {
-            TopBar(title: problem.name[speech], note: "Python", onBack: onBack)
-        } content: {
-            Copy(problem.statement[speech]).padding(.top, 8)
+        Page {
+            Text(problem.statement[speech]).padding(.horizontal, 4)
             CodeEditor(source: state.source) { code.store.edit(source: $0) }
             TikSays(tik: state.passed ? .happy : state.failed ? .oops : .idle, text: (state.passed ? words.allPass : state.failed ? words.someFail : words.changeAndRun)[speech])
+                .padding(.horizontal, 4)
             Tests(tests: state.tests, issue: state.error)
-            LinkButton(words.startReset[speech]) { code.store.reset() }
-        } footer: {
-            Foot {
-                if state.passed {
-                    BigButton(words.goOn[speech], action: onDone)
-                } else if state.failed {
-                    HStack(spacing: 12) {
-                        BigButton(words.runAgain[speech], look: .soft, action: run)
-                        BigButton(words.watchYours[speech]) {
-                            hideKeyboard()
-                            replay = code.store.replay().map(Replay.init)
-                        }
+        }
+        .bottomBar {
+            if state.passed {
+                MainButton(words.goOn[speech], floating: true, action: onDone)
+            } else if state.failed {
+                HStack(spacing: 12) {
+                    SideButton(words.runAgain[speech], floating: true, action: run)
+                    MainButton(words.watchYours[speech], floating: true) {
+                        hideKeyboard()
+                        replay = code.store.replay().map(Replay.init)
                     }
-                } else {
-                    BigButton(words.run[speech], action: run)
                 }
+            } else {
+                MainButton(words.run[speech], symbol: "play.fill", floating: true, action: run)
+            }
+        }
+        .detailTitle(problem.name[speech], note: "Python")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(words.startReset[speech], systemImage: "arrow.counterclockwise") { resetting = true }
+                    .tint(.primary)
+                    .confirmationDialog(words.startReset[speech], isPresented: $resetting) {
+                        Button(words.startReset[speech], role: .destructive) { code.store.reset() }
+                    }
             }
         }
         .navigationDestination(item: $replay) { ReplayView(store: $0.store) { replay = nil } }
+        .sensoryFeedback(trigger: state.ran) { _, _ in state.passed ? .success : state.failed ? .error : nil }
     }
 
     private func run() {
@@ -205,37 +207,39 @@ struct CodeView: View {
 }
 
 private struct ReplayView: View {
-    let onBack: () -> Void
+    let onFix: () -> Void
     @StateObject private var replay: Live<ReplayStore, ReplayState>
     @Environment(\.speech) private var speech
 
-    init(store: ReplayStore, onBack: @escaping () -> Void) {
-        self.onBack = onBack
+    init(store: ReplayStore, onFix: @escaping () -> Void) {
+        self.onFix = onFix
         _replay = StateObject(wrappedValue: Live(store))
     }
 
     var body: some View {
         let state = replay.state
         let wrong = state.atMistake
-        Screen(spacing: 14) {
-            TopBar(title: words.watchYours[speech], note: "Python", onBack: onBack)
-        } content: {
-            Mono(state.test, color: Tint.quiet).padding(.top, 8)
-            BoardView(frame: state.frame, height: 180)
+        Page {
+            Card {
+                Text(state.test).font(.code(.subheadline)).foregroundStyle(.secondary)
+                BoardView(frame: state.frame, height: 180)
+                Text(note).font(.headline).announces(note)
+                if !wrong { Variables(variables: state.frame.variables) }
+            }
             if wrong { ForEach(state.expected, id: \.name, content: compare) }
-            Copy(note, size: 18, weight: .semibold).announces(note)
-            Variables(variables: state.frame.variables)
             CodePanel(lines: state.code, mark: wrong ? Ink.codeMistake : Ink.codeLine, marked: { $0 + 1 == Int(state.line) })
-        } footer: {
-            Foot {
+        }
+        .bottomBar {
+            ControlPanel {
                 Scrubber(index: Int(state.index), last: Int(state.last)) { replay.store.seek(index: Int32($0)) }
-                HStack(spacing: 10) {
-                    StepButton(icon: .stepBack, label: words.stepBack[speech]) { replay.store.back() }.disabled(state.index == 0)
-                    StepButton(icon: .stepForward, label: words.stepForward[speech]) { replay.store.next() }.disabled(state.index == state.last)
-                    BigButton(words.fixIt[speech], action: onBack)
+                HStack(spacing: 12) {
+                    StepButton(symbol: "backward.frame.fill", label: words.stepBack[speech]) { replay.store.back() }.disabled(state.index == 0)
+                    MainButton(words.fixIt[speech], action: onFix)
+                    StepButton(symbol: "forward.frame.fill", label: words.stepForward[speech]) { replay.store.next() }.disabled(state.index == state.last)
                 }
             }
         }
+        .detailTitle(words.watchYours[speech], note: "Python")
     }
 
     private var note: String {
@@ -245,81 +249,86 @@ private struct ReplayView: View {
 
     private func compare(_ right: Variable) -> some View {
         let mine = replay.state.frame.variables.first { $0.name == right.name }?.value ?? ""
-        return HStack(spacing: 10) {
+        return HStack(spacing: 12) {
             value(words.yours, name: right.name, value: mine, wrong: true)
             value(words.shouldBe, name: right.name, value: right.value, wrong: false)
         }
     }
 
     private func value(_ label: Txt, name: String, value: String, wrong: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Copy("\(label[speech]) (\(name))", size: 15, weight: .semibold, color: wrong ? Tint.notYet : Tint.quiet)
-            Mono(value, size: 24, color: wrong ? Tint.notYet : Tint.text)
+        Card(color: wrong ? Tint.notYetSoft : Tint.rightSoft) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(label[speech]) (\(name))").font(.subheadline)
+                Text(value).font(.code(.title2).weight(.semibold))
+            }
+            .foregroundStyle(wrong ? Tint.notYet : Tint.right)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(wrong ? Tint.notYetSoft : Tint.surface)
     }
 }
 
 struct LinkedView: View {
     let problem: Problem
-    let onBack: () -> Void
     @State private var handle: String
     @EnvironmentObject private var app: AppLive
     @Environment(\.speech) private var speech
     @Environment(\.openURL) private var openURL
 
-    init(problem: Problem, handle: String, onBack: @escaping () -> Void) {
+    init(problem: Problem, handle: String) {
         self.problem = problem
-        self.onBack = onBack
         _handle = State(initialValue: handle)
     }
 
     var body: some View {
         let site = problem.source.label
         let solved = app.state.solved.contains(problem.id)
-        Screen(spacing: 18) {
-            TopBar(title: problem.name[speech], note: problem.level[speech], onBack: onBack)
-        } content: {
-            Card(color: Tint.banner) {
-                Title(words.livesOn(site: site, speech: speech), size: 21, color: Ink.paper)
-                Copy(words.readThere[speech], color: Ink.bannerQuiet)
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(words.livesOn(site: site, speech: speech)).font(.headline)
+                    Text(words.readThere[speech]).foregroundStyle(.secondary)
+                }
             }
-            .padding(.top, 8)
-            Title(words.ideaFirst[speech], size: 22)
-            Copy(problem.hint[speech], size: 18)
+            Section(words.ideaFirst[speech]) { Text(problem.hint[speech]) }
             if solved {
-                TikSays(tik: .happy, text: words.solved[speech])
+                Section { TikSays(tik: .happy, text: words.solved[speech]) }
             } else if problem.source == .codeforces {
                 sync
             }
-        } footer: {
-            Foot {
-                if problem.source == .leetcode, !solved {
-                    BigButton(words.markSolved[speech], look: .soft) { app.store.solve(id: problem.id) }
-                }
-                BigButton(words.openOn(site: site, speech: speech)) {
-                    if let url = URL(string: problem.url) { openURL(url) }
-                }
+        }
+        .bottomBar {
+            if problem.source == .leetcode, !solved {
+                SideButton(words.markSolved[speech], floating: true) { app.store.solve(id: problem.id) }
+            }
+            MainButton(words.openOn(site: site, speech: speech), symbol: "safari", floating: true) {
+                if let url = URL(string: problem.url) { openURL(url) }
             }
         }
+        .detailTitle(problem.name[speech], note: problem.level[speech])
         .onAppear { app.store.clearSync() }
     }
 
     private var sync: some View {
         let checking = app.state.sync == .checking
-        return VStack(alignment: .leading, spacing: 10) {
-            SearchBox(text: $handle, hint: words.handle[speech], code: true)
-            BigButton((checking ? words.checking : words.checkResult)[speech], look: .soft) {
+        return Section {
+            TextField(words.handle[speech], text: $handle)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+            Button {
                 hideKeyboard()
                 app.store.useHandle(handle: handle)
                 app.store.checkCodeforces(problem: problem)
+            } label: {
+                HStack {
+                    Text((checking ? words.checking : words.checkResult)[speech])
+                    Spacer()
+                    if checking { ProgressView() }
+                }
             }
             .disabled(checking || handle.trimmingCharacters(in: .whitespaces).isEmpty)
-            if app.state.sync == .notFound { Copy(words.notFound[speech], weight: .semibold, color: Tint.notYet) }
-            if app.state.sync == .offline { Copy(words.offline[speech], weight: .semibold, color: Tint.notYet) }
+        } footer: {
+            if app.state.sync == .notFound { Text(words.notFound[speech]).foregroundStyle(Tint.notYet) }
+            if app.state.sync == .offline { Text(words.offline[speech]).foregroundStyle(Tint.notYet) }
         }
     }
 }

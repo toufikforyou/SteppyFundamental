@@ -1,103 +1,91 @@
 import Shared
 import SwiftUI
 
-struct Screen<Header: View, Content: View, Footer: View>: View {
-    var spacing: CGFloat = 16
-    @ViewBuilder let header: Header
+struct Page<Content: View>: View {
     @ViewBuilder let content: Content
-    @ViewBuilder let footer: Footer
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) { content }
+                .frame(maxWidth: Space.reading, alignment: .leading)
+                .padding(.horizontal, Space.edge)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(Tint.background)
+    }
+}
+
+struct Card<Content: View>: View {
+    var color = Tint.card
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) { content }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(color, in: .rect(cornerRadius: Space.corner))
+    }
+}
+
+struct Rows<Item, Row: View>: View {
+    let items: [Item]
+    @ViewBuilder let row: (Int, Item) -> Row
 
     var body: some View {
         VStack(spacing: 0) {
-            header.frame(maxWidth: Space.reading, alignment: .leading)
-            ScrollView {
-                VStack(alignment: .leading, spacing: spacing) { content }
-                    .frame(maxWidth: Space.reading, alignment: .leading)
-                    .padding(.horizontal, Space.edge)
-                    .padding(.bottom, 16)
-                    .frame(maxWidth: .infinity)
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                if index > 0 { Divider().padding(.leading, 16) }
+                row(index, item)
             }
-            .scrollDismissesKeyboard(.interactively)
-            footer
         }
-        .background(Tint.background.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
+        .background(Tint.card)
+        .clipShape(.rect(cornerRadius: Space.corner))
     }
 }
 
-struct Foot<Content: View>: View {
+struct Tile: View {
+    let symbol: String
+    let color: Color
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.body.weight(.semibold))
+            .foregroundStyle(Ink.dark)
+            .frame(width: 38, height: 38)
+            .background(color, in: .rect(cornerRadius: 10))
+            .accessibilityHidden(true)
+    }
+}
+
+struct ControlPanel<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) { content }
-            .frame(maxWidth: Space.reading, alignment: .leading)
-            .padding(.horizontal, Space.edge)
-            .padding(.top, 8)
-            .padding(.bottom, 12)
-            .frame(maxWidth: .infinity)
+        VStack(spacing: 12) { content }
+            .padding(16)
+            .background(Tint.panel, in: .rect(cornerRadius: 30))
+            .shadow(color: .black.opacity(0.14), radius: 16, y: 4)
     }
 }
 
-struct TopBar: View {
-    let title: String
-    var note = ""
-    let onBack: () -> Void
+struct FilterMenu<Item: Hashable>: View {
+    let items: [Item]
+    let label: (Item) -> String
+    @Binding var chosen: Item?
     @Environment(\.speech) private var speech
 
     var body: some View {
-        HStack(spacing: 4) {
-            IconButton(icon: .back, label: words.back[speech], action: onBack)
-            Title(title, size: 25)
-            Spacer(minLength: 8)
-            Copy(note, size: 15, weight: .bold, color: Tint.quiet).layoutPriority(1)
-        }
-        .padding(.leading, 12)
-        .padding(.trailing, Space.edge)
-        .padding(.vertical, 4)
-    }
-}
-
-struct PartsBar: View {
-    let part: Int
-    let parts: Int
-    let onLeave: () -> Void
-    @Environment(\.speech) private var speech
-
-    var body: some View {
-        HStack(spacing: 8) {
-            IconButton(icon: .close, label: words.leave[speech], action: onLeave)
-            HStack(spacing: 4) {
-                ForEach(0..<parts, id: \.self) { index in
-                    Rectangle().fill(index <= part ? Ink.stages[2] : Tint.raised).frame(height: 12)
-                }
+        Menu {
+            Picker(words.filter[speech], selection: $chosen) {
+                Text(words.all[speech]).tag(Item?.none)
+                ForEach(items, id: \.self) { Text(label($0)).tag(Item?.some($0)) }
             }
-            .accessibilityElement()
-            .accessibilityLabel(words.part(count: Int32(part + 1), total: Int32(parts), speech: speech))
+        } label: {
+            Label(words.filter[speech], systemImage: chosen == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
         }
-        .padding(.leading, 12)
-        .padding(.trailing, Space.edge)
-        .padding(.vertical, 4)
-    }
-}
-
-struct SearchBox: View {
-    @Binding var text: String
-    let hint: String
-    var code = false
-
-    var body: some View {
-        TextField("", text: $text, prompt: SwiftUI.Text(hint).font(.anek(17)).foregroundStyle(Tint.quiet))
-            .font(code ? .mono(16) : .anek(17))
-            .foregroundStyle(Tint.text)
-            .tint(Tint.selected)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .submitLabel(.done)
-            .padding(.horizontal, 18)
-            .frame(minHeight: 52)
-            .background(Tint.surface)
-            .clipShape(SteppedShape())
-            .accessibilityLabel(hint)
+        .tint(.primary)
     }
 }
 
@@ -106,9 +94,9 @@ struct TikSays: View {
     let text: String
 
     var body: some View {
-        HStack(spacing: 16) {
-            TikImage(tik: tik, width: 84).accessibilityHidden(true)
-            Copy(text, size: 18, weight: .semibold)
+        HStack(spacing: 14) {
+            TikImage(tik: tik, width: 60).accessibilityHidden(true)
+            Text(text).font(.headline)
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
@@ -123,51 +111,17 @@ struct Outcome<Action: View>: View {
     @ViewBuilder let action: Action
 
     var body: some View {
-        Foot {
-            HStack(spacing: 16) {
-                TikImage(tik: right ? .happy : .oops, width: 80).accessibilityHidden(true)
-                Title(title, size: 22, color: right ? Tint.right : Tint.notYet)
+        Card(color: right ? Tint.rightSoft : Tint.notYetSoft) {
+            HStack(alignment: .top, spacing: 14) {
+                TikImage(tik: right ? .happy : .oops, width: 60).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.title3.bold()).foregroundStyle(right ? Tint.right : Tint.notYet)
+                    if !why.isEmpty { Text(why).fixedSize(horizontal: false, vertical: true) }
+                }
             }
-            .padding(.top, 8)
-            Copy(why).padding(.bottom, 4)
             action
         }
-        .background((right ? Tint.rightSoft : Tint.notYetSoft).ignoresSafeArea())
         .announces(title + " " + why)
-    }
-}
-
-struct Card<Content: View>: View {
-    let color: Color
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) { content }
-            .padding(20)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(color)
-            .clipShape(SteppedShape())
-    }
-}
-
-struct ActionCard<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) { content }
-            .padding(.horizontal, 20)
-            .padding(.top, 24)
-            .padding(.bottom, 20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(alignment: .top) { Ink.actionTop.frame(height: 10) }
-            .background(Ink.action)
-            .clipShape(SteppedShape())
-    }
-}
-
-struct Rule: View {
-    var body: some View {
-        Rectangle().fill(Tint.raised).frame(height: 2)
     }
 }
 
@@ -181,19 +135,52 @@ private struct Announcer: ViewModifier {
     }
 }
 
+private struct DetailTitle: ViewModifier {
+    let title: String
+    let note: String
+
+    func body(content: Content) -> some View {
+        let named = content
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .tabBar)
+        if note.isEmpty {
+            named
+        } else if #available(iOS 26, *) {
+            named.navigationSubtitle(note)
+        } else {
+            named.toolbar {
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 0) {
+                        Text(title).font(.headline)
+                        Text(note).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+}
+
 extension View {
     func announces(_ text: String) -> some View {
         modifier(Announcer(text: text))
     }
-}
 
-extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
-    override open func viewDidLoad() {
-        super.viewDidLoad()
-        interactivePopGestureRecognizer?.delegate = self
+    func detailTitle(_ title: String, note: String = "") -> some View {
+        modifier(DetailTitle(title: title, note: note))
     }
 
-    public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        viewControllers.count > 1
+    func bottomBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+        let content = VStack(spacing: 12, content: bar)
+            .frame(maxWidth: Space.reading)
+            .padding(.horizontal, Space.edge)
+            .padding(.top, 20)
+            .padding(.bottom, 10)
+            .frame(maxWidth: .infinity)
+            .background {
+                LinearGradient(stops: [.init(color: Tint.background.opacity(0), location: 0), .init(color: Tint.background, location: 0.4)], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
+            }
+        return safeAreaInset(edge: .bottom, spacing: 0) { content }
     }
 }

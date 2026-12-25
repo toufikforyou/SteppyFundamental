@@ -21,9 +21,29 @@
 		5E9A00000000000000000064 /* SteppyFundamentalUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SteppyFundamentalUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		5E9A00000000000000000070 /* Exceptions for "SteppyFundamental" folder in "SteppyFundamental" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				"Fonts/SteppyAnek-Bold.ttf",
+				"Fonts/SteppyAnek-Medium.ttf",
+				"Fonts/SteppyAnek-Regular.ttf",
+				"Fonts/SteppyAnek-SemiBold.ttf",
+				"Fonts/SteppyAnekDisplay-ExtraBold.ttf",
+				"Fonts/SteppyMono-Bold.ttf",
+				"Fonts/SteppyMono-Regular.ttf",
+				"Fonts/SteppyMono-SemiBold.ttf",
+			);
+			target = 5E9A00000000000000000007 /* SteppyFundamental */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		5E9A00000000000000000005 /* SteppyFundamental */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				5E9A00000000000000000070 /* Exceptions for "SteppyFundamental" folder in "SteppyFundamental" target */,
+			);
 			explicitFileTypes = {
 			};
 			explicitFolders = (

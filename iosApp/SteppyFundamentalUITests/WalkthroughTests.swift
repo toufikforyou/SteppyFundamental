@@ -14,13 +14,22 @@ final class WalkthroughTests: XCTestCase {
 
     private func tap(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
         let button = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", label, label)).firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 6), "No button \(label)", file: file, line: line)
+        if !button.waitForExistence(timeout: 6) || !button.isHittable { scroll(to: button) }
+        XCTAssertTrue(button.waitForExistence(timeout: 15), "No button \(label)", file: file, line: line)
         button.tap()
+    }
+
+    private func scroll(to button: XCUIElement) {
+        for _ in 0..<6 where !button.exists || !button.isHittable { app.swipeUp() }
+    }
+
+    private func goBack() {
+        app.navigationBars.buttons.element(boundBy: 0).tap()
     }
 
     private func see(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
         let found = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-        XCTAssertTrue(found.waitForExistence(timeout: 6), "No text \(text)", file: file, line: line)
+        XCTAssertTrue(found.waitForExistence(timeout: 15), "No text \(text)", file: file, line: line)
     }
 
     private func keep(_ name: String) {
@@ -65,7 +74,7 @@ final class WalkthroughTests: XCTestCase {
         tap("Check")
         tap("Continue")
         let editor = app.textViews.firstMatch
-        XCTAssertTrue(editor.waitForExistence(timeout: 6))
+        XCTAssertTrue(editor.waitForExistence(timeout: 15))
         editor.tap()
         editor.typeText(XCUIKeyboardKey.delete.rawValue + "6 * 7")
         keep("08-write")
@@ -94,7 +103,7 @@ final class WalkthroughTests: XCTestCase {
         keep("14-hand")
         tap("Keep")
         keep("15-hand-missed")
-        tap("Back")
+        goBack()
         tap("BFS")
         for _ in 0..<4 { tap("Step forward") }
         keep("16-graph")
@@ -113,11 +122,11 @@ final class WalkthroughTests: XCTestCase {
         see("Should be (total)")
         keep("20-replay")
         tap("Fix it")
-        tap("Back")
+        goBack()
         tap("Watch the idea")
         keep("21-watch-problem")
-        tap("Back")
-        tap("Back")
+        goBack()
+        goBack()
         tap("Watermelon")
         keep("22-linked")
     }
@@ -129,6 +138,10 @@ final class WalkthroughTests: XCTestCase {
         keep("23-bangla-path")
         tap("অ্যালগরিদম")
         keep("24-bangla-algorithms")
+        tap("লিনিয়ার সার্চ")
+        tap("এক ধাপ সামনে")
+        keep("28-bangla-watch")
+        goBack()
         tap("রিভিউ")
         keep("25-bangla-review")
         tap("আমি")

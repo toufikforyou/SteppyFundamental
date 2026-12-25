@@ -23,20 +23,20 @@ struct CodePanel: View {
         ScrollView(.horizontal, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { row, line in
-                    SwiftUI.Text(colored(line.isEmpty ? " " : line))
-                        .font(.mono(14, .regular))
+                    Text(colored(line.isEmpty ? " " : line))
+                        .font(.code(.subheadline))
                         .fixedSize()
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 2)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 3)
                         .frame(minWidth: room, maxWidth: .infinity, alignment: .leading)
                         .background(marked(row) ? mark : .clear)
                 }
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 }
-        .padding(.vertical, 12)
+        .padding(.vertical, 14)
         .background(Tint.code)
-        .clipShape(SteppedShape())
+        .clipShape(.rect(cornerRadius: Space.corner))
     }
 }
 
@@ -46,24 +46,24 @@ struct Tests: View {
     @Environment(\.speech) private var speech
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let issue {
-                Copy(words.onLine(line: issue.line, message: issue.message, speech: speech), size: 16, weight: .semibold, color: Tint.notYet)
-                    .padding(14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Tint.notYetSoft)
+        if let issue {
+            Card(color: Tint.notYetSoft) {
+                Label(words.onLine(line: issue.line, message: issue.message, speech: speech), systemImage: "exclamationmark.triangle.fill")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Tint.notYet)
             }
-            ForEach(Array(tests.enumerated()), id: \.offset) { _, test in
-                HStack(spacing: 12) {
-                    Mono(test.input.isEmpty ? "( )" : test.input, size: 14)
-                    Spacer(minLength: 0)
-                    Copy(label(test), size: 15, weight: .bold, color: color(test)).multilineTextAlignment(.trailing)
-                }
-                .padding(.vertical, 8)
-                .frame(minHeight: 50)
-                .accessibilityElement(children: .combine)
-                Rule()
+        }
+        Rows(items: tests) { _, test in
+            HStack(spacing: 12) {
+                Image(systemName: symbol(test)).font(.title3).foregroundStyle(color(test)).accessibilityHidden(true)
+                Text(test.input.isEmpty ? "( )" : test.input).font(.code(.subheadline))
+                Spacer(minLength: 0)
+                Text(label(test)).font(.subheadline).foregroundStyle(color(test)).multilineTextAlignment(.trailing)
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .frame(minHeight: 50)
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -72,8 +72,13 @@ struct Tests: View {
         return words.got(value: test.status == .waiting ? "" : test.got, expected: test.expected, speech: speech)
     }
 
+    private func symbol(_ test: TestLine) -> String {
+        if test.status == .passed { return "checkmark.circle.fill" }
+        return test.status == .waiting ? "circle.dashed" : "xmark.circle.fill"
+    }
+
     private func color(_ test: TestLine) -> Color {
         if test.status == .passed { return Tint.right }
-        return test.status == .waiting ? Tint.quiet : Tint.notYet
+        return test.status == .waiting ? .secondary : Tint.notYet
     }
 }
