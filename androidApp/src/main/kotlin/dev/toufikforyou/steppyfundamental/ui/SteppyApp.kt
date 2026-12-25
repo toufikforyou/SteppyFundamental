@@ -33,6 +33,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class LanguagesRoute(val stage: Int)
 @Serializable data object HomeRoute
 @Serializable data class LessonRoute(val id: String)
+@Serializable data object ReviewRoute
 @Serializable data class AlgorithmRoute(val id: String)
 @Serializable data class ProblemRoute(val id: String)
 @Serializable data class WatchRoute(val id: String)
@@ -75,6 +76,7 @@ fun SteppyApp(app: AppStore) {
             composable<LessonRoute> { entry ->
                 LessonScreen(keep("lesson") { app.lesson(entry.toRoute<LessonRoute>().id) }, navigation::leave)
             }
+            composable<ReviewRoute> { LessonScreen(keep("review") { app.review() }, navigation::leave) }
             composable<AlgorithmRoute> { entry -> AlgorithmScreen(app, app.algorithm(entry.toRoute<AlgorithmRoute>().id), navigation::leave) }
             composable<ProblemRoute> { entry ->
                 val problem = app.problem(entry.toRoute<ProblemRoute>().id)

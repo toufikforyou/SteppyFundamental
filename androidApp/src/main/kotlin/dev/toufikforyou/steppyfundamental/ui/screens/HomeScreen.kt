@@ -41,6 +41,8 @@ private enum class Tab(val label: Txt, val icon: Icon) {
     PATH(Words.path, Icon.PATH),
     ALGORITHMS(Words.algorithms, Icon.ALGORITHMS),
     SOLVE(Words.solve, Icon.SOLVE),
+    REVIEW(Words.review, Icon.REVIEW),
+    ME(Words.me, Icon.ME),
 }
 
 @Composable
@@ -55,6 +57,8 @@ fun HomeScreen(app: AppStore, state: AppState, open: (Any) -> Unit) {
                     Tab.PATH -> PathTab(app, state, open)
                     Tab.ALGORITHMS -> AlgorithmsTab(app, open)
                     Tab.SOLVE -> SolveTab(app, state, open)
+                    Tab.REVIEW -> ReviewTab(state, open)
+                    Tab.ME -> MeTab(app, state, open)
                 }
             }
         }
