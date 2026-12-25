@@ -1,5 +1,6 @@
 package dev.toufikforyou.steppyfundamental.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import dev.toufikforyou.steppyfundamental.content.Txt
 import dev.toufikforyou.steppyfundamental.content.Words
 import dev.toufikforyou.steppyfundamental.design.Icon
+import dev.toufikforyou.steppyfundamental.store.AppState
 import dev.toufikforyou.steppyfundamental.store.AppStore
 import dev.toufikforyou.steppyfundamental.ui.parts.Glyph
 import dev.toufikforyou.steppyfundamental.ui.parts.ReadingWidth
@@ -36,17 +38,20 @@ import dev.toufikforyou.steppyfundamental.ui.theme.Text
 import dev.toufikforyou.steppyfundamental.ui.theme.say
 
 private enum class Tab(val label: Txt, val icon: Icon) {
+    PATH(Words.path, Icon.PATH),
     ALGORITHMS(Words.algorithms, Icon.ALGORITHMS),
 }
 
 @Composable
-fun HomeScreen(app: AppStore, open: (Any) -> Unit) {
-    var tab by rememberSaveable { mutableStateOf(Tab.ALGORITHMS) }
+fun HomeScreen(app: AppStore, state: AppState, open: (Any) -> Unit) {
+    var tab by rememberSaveable { mutableStateOf(Tab.PATH) }
     val holder = rememberSaveableStateHolder()
+    BackHandler(tab != Tab.PATH) { tab = Tab.PATH }
     Column(Modifier.fillMaxSize().background(Steppy.colors.background)) {
         Box(Modifier.weight(1f)) {
             holder.SaveableStateProvider(tab) {
                 when (tab) {
+                    Tab.PATH -> PathTab(app, state, open)
                     Tab.ALGORITHMS -> AlgorithmsTab(app, open)
                 }
             }
