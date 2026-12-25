@@ -10,6 +10,7 @@ struct LessonView: View {
         _lesson = StateObject(wrappedValue: Live({
             switch entry {
             case .lesson(let id): app.lesson(id: id)
+            case .review: app.review()
             }
         }()))
     }

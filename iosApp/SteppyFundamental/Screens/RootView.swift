@@ -12,10 +12,12 @@ enum Route: Hashable {
 
 enum LessonEntry: Identifiable {
     case lesson(String)
+    case review
 
     var id: String {
         switch self {
         case .lesson(let id): id
+        case .review: "review"
         }
     }
 }
