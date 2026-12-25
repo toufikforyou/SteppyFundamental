@@ -34,18 +34,37 @@ struct TikImage: View {
     @Environment(\.speech) private var speech
 
     var body: some View {
-        let columns = CGFloat(tik.columns)
-        let rows = CGFloat(tik.rows)
+        PixelImage(art: tik, label: words.tik[speech], width: width)
+    }
+}
+
+struct LogoImage: View {
+    let width: CGFloat
+    @Environment(\.speech) private var speech
+
+    var body: some View {
+        PixelImage(art: Logo.shared, label: words.logo[speech], width: width)
+    }
+}
+
+private struct PixelImage: View {
+    let art: PixelArt
+    let label: String
+    let width: CGFloat
+
+    var body: some View {
+        let columns = CGFloat(art.columns)
+        let rows = CGFloat(art.rows)
         Canvas { context, area in
             let pixel = area.width / columns
-            for dot in tik.pixels {
+            for dot in art.pixels {
                 let box = CGRect(x: CGFloat(dot.x) * pixel, y: CGFloat(dot.y) * pixel, width: CGFloat(dot.width) * pixel, height: pixel)
                 context.fill(SwiftUI.Path(box), with: .color(Color(argb: dot.color)), style: FillStyle(antialiased: false))
             }
         }
         .frame(width: width, height: width * rows / columns)
         .accessibilityElement()
-        .accessibilityLabel(words.tik[speech])
+        .accessibilityLabel(label)
         .accessibilityAddTraits(.isImage)
     }
 }

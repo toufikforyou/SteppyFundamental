@@ -7,7 +7,10 @@ struct WelcomeView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 18) {
-                Title("Steppy Fundamental", size: 20, color: Ink.dark)
+                HStack(spacing: 12) {
+                    LogoImage(width: 40)
+                    Title("Steppy Fundamental", size: 20, color: Ink.dark)
+                }
                 Title(words.headline.en, size: 44, color: Ink.dark)
                 Copy(words.headline.bn, size: 20, weight: .semibold, color: Ink.dark)
             }

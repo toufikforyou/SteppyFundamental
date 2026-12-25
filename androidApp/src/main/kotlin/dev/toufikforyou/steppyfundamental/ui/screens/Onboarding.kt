@@ -34,6 +34,7 @@ import dev.toufikforyou.steppyfundamental.store.AppStore
 import dev.toufikforyou.steppyfundamental.ui.parts.BigButton
 import dev.toufikforyou.steppyfundamental.ui.parts.ButtonLook
 import dev.toufikforyou.steppyfundamental.ui.parts.Footer
+import dev.toufikforyou.steppyfundamental.ui.parts.LogoImage
 import dev.toufikforyou.steppyfundamental.ui.parts.Meter
 import dev.toufikforyou.steppyfundamental.ui.parts.Screen
 import dev.toufikforyou.steppyfundamental.ui.parts.SearchBox
@@ -53,7 +54,10 @@ fun WelcomeScreen(onPick: (Speech) -> Unit) {
     StatusIcons(dark = true)
     Column(Modifier.fillMaxSize().background(Ink.action)) {
         Column(Modifier.statusBarsPadding().padding(horizontal = Space.edge).padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Title("Steppy Fundamental", size = 20.sp, color = Ink.dark)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                LogoImage(40.dp)
+                Title("Steppy Fundamental", size = 20.sp, color = Ink.dark)
+            }
             Title(Words.headline.en, size = 44.sp, color = Ink.dark)
             Text(Words.headline.bn, size = 20.sp, color = Ink.dark, weight = FontWeight.SemiBold)
         }

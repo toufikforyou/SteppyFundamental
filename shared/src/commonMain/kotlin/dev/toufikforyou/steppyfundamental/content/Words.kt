@@ -111,6 +111,7 @@ object Words {
     val reviewCount = Txt("reviews right", "রিভিউ ঠিক হয়েছে")
     val appLanguage = Txt("App language", "অ্যাপের ভাষা")
     val codeLanguage = Txt("Coding language", "কোডের ভাষা")
+    val logo = Txt("Steppy Fundamental logo", "স্টেপি ফান্ডামেন্টাল লোগো")
     val tik = Txt("Tik the gecko", "টিকটিকি টিক")
 
     fun outOf(count: Int, total: Int, speech: Speech): String =

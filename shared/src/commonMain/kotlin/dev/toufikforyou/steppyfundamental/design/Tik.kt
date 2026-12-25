@@ -1,8 +1,6 @@
 package dev.toufikforyou.steppyfundamental.design
 
-data class Pixel(val x: Int, val y: Int, val width: Int, val color: Long)
-
-enum class Tik(private val art: String) {
+enum class Tik(art: String) : PixelArt by Drawing(art) {
     IDLE(
         """
         ....KKKK....KKKK........
@@ -99,34 +97,5 @@ enum class Tik(private val art: String) {
         ......KBK.......
         .......K........
         """,
-    );
-
-    val rows: Int get() = lines.size
-    val columns: Int get() = lines.first().length
-    val pixels: List<Pixel> by lazy(::runs)
-
-    private val lines: List<String> by lazy { art.trimIndent().lines() }
-
-    private fun runs(): List<Pixel> = lines.flatMapIndexed { y, line ->
-        val found = mutableListOf<Pixel>()
-        var x = 0
-        while (x < line.length) {
-            val start = x
-            while (x < line.length && line[x] == line[start]) x++
-            INK[line[start]]?.let { found += Pixel(start, y, x - start, it) }
-        }
-        found
-    }
-
-    private companion object {
-        val INK = mapOf(
-            'K' to 0xFF10183A,
-            'B' to 0xFF6E93F5,
-            'S' to 0xFF4A6AD0,
-            'O' to 0xFFFF7A2F,
-            'W' to 0xFFDCE6FF,
-            'Y' to 0xFFFFFFFF,
-            'R' to 0xFFF0619A,
-        )
-    }
+    ),
 }

@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.toufikforyou.steppyfundamental.content.Words
 import dev.toufikforyou.steppyfundamental.design.Icon
+import dev.toufikforyou.steppyfundamental.design.Logo
+import dev.toufikforyou.steppyfundamental.design.PixelArt
 import dev.toufikforyou.steppyfundamental.design.Tik
 import dev.toufikforyou.steppyfundamental.ui.theme.Steppy
 import dev.toufikforyou.steppyfundamental.ui.theme.say
@@ -46,13 +48,18 @@ fun Glyph(icon: Icon, tint: Color, modifier: Modifier = Modifier, size: Dp = 26.
 }
 
 @Composable
-fun TikImage(tik: Tik, width: Dp, modifier: Modifier = Modifier) {
-    val label = say(Words.tik)
-    Canvas(modifier.width(width).aspectRatio(tik.columns.toFloat() / tik.rows).semantics { contentDescription = label }) {
-        val pixel = floor(size.width / tik.columns).coerceAtLeast(1f)
-        val left = floor((size.width - pixel * tik.columns) / 2)
-        val top = size.height - pixel * tik.rows
-        tik.pixels.forEach { drawRect(Color(it.color), Offset(left + it.x * pixel, top + it.y * pixel), Size(it.width * pixel, pixel)) }
+fun TikImage(tik: Tik, width: Dp, modifier: Modifier = Modifier) = PixelImage(tik, say(Words.tik), width, modifier)
+
+@Composable
+fun LogoImage(width: Dp, modifier: Modifier = Modifier) = PixelImage(Logo, say(Words.logo), width, modifier)
+
+@Composable
+private fun PixelImage(art: PixelArt, label: String, width: Dp, modifier: Modifier) {
+    Canvas(modifier.width(width).aspectRatio(art.columns.toFloat() / art.rows).semantics { contentDescription = label }) {
+        val pixel = floor(size.width / art.columns).coerceAtLeast(1f)
+        val left = floor((size.width - pixel * art.columns) / 2)
+        val top = size.height - pixel * art.rows
+        art.pixels.forEach { drawRect(Color(it.color), Offset(left + it.x * pixel, top + it.y * pixel), Size(it.width * pixel, pixel)) }
     }
 }
 

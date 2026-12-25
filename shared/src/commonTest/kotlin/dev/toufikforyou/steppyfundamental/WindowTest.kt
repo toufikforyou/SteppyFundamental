@@ -4,6 +4,7 @@ import dev.toufikforyou.steppyfundamental.content.Problems
 import dev.toufikforyou.steppyfundamental.content.Speech
 import dev.toufikforyou.steppyfundamental.design.Highlighter
 import dev.toufikforyou.steppyfundamental.design.Icon
+import dev.toufikforyou.steppyfundamental.design.Logo
 import dev.toufikforyou.steppyfundamental.design.Tik
 import dev.toufikforyou.steppyfundamental.store.WindowStore
 import kotlin.test.Test
@@ -27,8 +28,9 @@ class WindowTest {
     }
 
     @Test
-    fun mascotRowsAreEven() = Tik.entries.forEach { tik ->
-        assertTrue(tik.pixels.all { it.x + it.width <= tik.columns && it.y < tik.rows }, tik.name)
+    fun drawingsStayInsideTheirGrid() = (Tik.entries + Logo).forEach { art ->
+        assertTrue(art.pixels.isNotEmpty())
+        assertTrue(art.pixels.all { it.x + it.width <= art.columns && it.y < art.rows })
     }
 
     @Test

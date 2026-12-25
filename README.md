@@ -1,3 +1,5 @@
+<img src="docs/logo.png" width="96" alt="Steppy Fundamental logo">
+
 # Steppy Fundamental
 
 **Learn to code, one step at a time.** এক ধাপ এক ধাপ করে কোড শেখো।
