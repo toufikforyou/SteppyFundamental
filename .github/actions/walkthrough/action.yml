@@ -1,0 +1,43 @@
+name: Walkthrough
+description: Starts an iPhone simulator and walks through the iOS app
+
+inputs:
+  phone:
+    description: Simulator to use, on the newest iOS that has it
+    required: true
+  results:
+    description: Name for the uploaded test results
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Start the simulator
+      shell: bash
+      env:
+        NAME: ${{ inputs.phone }}
+      run: |
+        phone=$(xcrun simctl list devices available --json | jq -r --arg name "$NAME" '[.devices | to_entries | sort_by(.key)[] | select(.key | contains("iOS")) | .value[] | select(.name == $name)] | last.udid')
+        xcrun simctl bootstatus "$phone" -b
+        xcrun simctl list devices booted
+        echo "PHONE=$phone" >> "$GITHUB_ENV"
+
+    - name: Walk through the app
+      shell: bash
+      run: |
+        xcodebuild test \
+          -project iosApp/SteppyFundamental.xcodeproj \
+          -scheme SteppyFundamental \
+          -destination "platform=iOS Simulator,id=$PHONE" \
+          -derivedDataPath build/ios \
+          -resultBundlePath build/walkthrough.xcresult \
+          -parallel-testing-enabled NO \
+          -retry-tests-on-failure \
+          -test-iterations 2
+
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: ${{ inputs.results }}
+        path: build/walkthrough.xcresult
+        retention-days: 7
