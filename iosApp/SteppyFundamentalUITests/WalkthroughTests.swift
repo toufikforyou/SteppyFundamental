@@ -87,6 +87,8 @@ final class WalkthroughTests: XCTestCase {
         tap("Back to the path")
         see("20 steps")
         keep("11-path")
+        app.swipeUp()
+        keep("29-path-scrolled")
     }
 
     func testAlgorithmsCanBeWatchedAndDoneByHand() {

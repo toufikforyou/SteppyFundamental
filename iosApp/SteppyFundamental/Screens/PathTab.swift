@@ -10,13 +10,13 @@ struct PathTab: View {
         let state = app.state
         Trail { _ in
             List {
-                Section { hero.padding(.vertical, 8) }
+                first
                 if !state.path.isEmpty {
                     Section { ForEach(state.path, id: \.lesson.id, content: row) } header: { stage }
                 }
             }
             .navigationTitle(words.path[speech])
-            .modifier(Gains(days: words.days(count: state.streak, speech: speech), steps: words.steps(count: state.steps, speech: speech)))
+            .modifier(GainsUnderTitle(state: state))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -27,6 +27,15 @@ struct PathTab: View {
                     .tint(.primary)
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var first: some View {
+        if #available(iOS 26, *) {
+            Section { hero.padding(.vertical, 8) }
+        } else {
+            Section { hero.padding(.vertical, 8) } header: { Gains(state: app.state).textCase(nil).padding(.bottom, 4) }
         }
     }
 
@@ -112,27 +121,16 @@ struct PathTab: View {
     }
 }
 
-private struct Gains: ViewModifier {
-    let days: String
-    let steps: String
+private struct Gains: View {
+    let state: AppState
+    @Environment(\.speech) private var speech
 
-    func body(content: Content) -> some View {
-        if #available(iOS 26, *) {
-            content.navigationSubtitle(days + ", " + steps).toolbar { ToolbarItem(placement: .largeSubtitle) { line } }
-        } else {
-            content.safeAreaInset(edge: .top, spacing: 0) {
-                line.padding(.horizontal, Space.edge)
-            }
-        }
-    }
-
-    private var line: some View {
+    var body: some View {
         HStack(spacing: 16) {
-            gain(days, symbol: "flame.fill", color: .orange)
-            gain(steps, symbol: "stairs", color: Tint.accent)
+            gain(words.days(count: state.streak, speech: speech), symbol: "flame.fill", color: .orange)
+            gain(words.steps(count: state.steps, speech: speech), symbol: "stairs", color: Tint.accent)
         }
         .font(.subheadline.weight(.medium))
-        .padding(.top, 2)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -140,6 +138,21 @@ private struct Gains: ViewModifier {
         HStack(spacing: 5) {
             Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true)
             Text(text).foregroundStyle(Color.secondary)
+        }
+    }
+}
+
+private struct GainsUnderTitle: ViewModifier {
+    let state: AppState
+    @Environment(\.speech) private var speech
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content
+                .navigationSubtitle(words.days(count: state.streak, speech: speech) + ", " + words.steps(count: state.steps, speech: speech))
+                .toolbar { ToolbarItem(placement: .largeSubtitle) { Gains(state: state).padding(.top, 2) } }
+        } else {
+            content
         }
     }
 }

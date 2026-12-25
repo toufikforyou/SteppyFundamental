@@ -39,4 +39,5 @@ jobs:
       - uses: ./.github/actions/walkthrough
         with:
           phone: iPhone 16
+          ios: 18
           results: walkthrough-ios-18

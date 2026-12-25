@@ -93,6 +93,7 @@ jobs:
       - uses: ./.github/actions/walkthrough
         with:
           phone: iPhone 17
+          ios: 26
           results: walkthrough
 
       - name: Build for the simulator and for iPhone
